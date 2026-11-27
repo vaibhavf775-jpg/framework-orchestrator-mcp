@@ -22,8 +22,9 @@ from framework_orchestrator.core import (
     validator,
     writer,
 )
+from framework_orchestrator.core import locators as locator_agent
 from framework_orchestrator.core.errors import ToolError
-from framework_orchestrator.core.models import ClassRequest, PromptSpec
+from framework_orchestrator.core.models import ClassRequest, LocatorRequest, PromptSpec
 from framework_orchestrator.logging_setup import configure_logging
 
 SERVER_NAME = "framework-orchestrator"
@@ -167,6 +168,33 @@ def generate_class(kind: str, name: str, spec: str = "", root: str = ".") -> dic
     Next: write_file with the completed class.
     """
     return generator.generate_class(kind, name, spec, root, DATA_DIRS).model_dump(mode="json")
+
+
+@mcp.tool()
+def add_locators(
+    page_class_path: str, locators: list[LocatorRequest], root: str = ".", dry_run: bool = False
+) -> dict[str, Any]:
+    """Insert only new, unique locator fields into an existing Java page class (Locator Agent).
+
+    Call when: a page class exists and you chose locators for new elements (e.g. from an HTML
+        snippet). Send every locator you want; the server does the deduplication.
+    Do NOT call when: the page class does not exist yet (generate_class), or to change or
+        remove existing locators (edit the file and write_file).
+    Args: page_class_path: path relative to root, e.g. src/main/java/com/x/pages/LoginPage.java.
+        locators: [{name (camelCase + element suffix, e.g. signInButton), strategy (id | css |
+        xpath | name | testid, where testid means data-testid), value}]. root: absolute path of
+        the user's workspace folder. dry_run: report what would be added, write nothing.
+    Returns: status ("ok" | "partial": some entries rejected | "error"); page_class_path;
+        dry_run; style ("by" | "findby", matching the class); added [{name, strategy, value}];
+        skipped_duplicates [{name, reason: name_exists | value_exists, existing}]; renamed
+        [{requested, name}] (same name twice in one call); errors: rejected entries with code
+        BRITTLE_LOCATOR (absolute XPath), INVALID_NAME, INVALID_STRATEGY or INVALID_LOCATOR.
+        Tool failures: ROOT_NOT_FOUND, OUTSIDE_ROOT, FILE_NOT_FOUND, UNSUPPORTED_FILE,
+        PARSE_ERROR, ENCODING_ERROR, CLASS_NOT_FOUND, UNSUPPORTED_LAYOUT, WRITE_FAILED.
+    Next: validate.
+    """
+    result = locator_agent.add_locators(page_class_path, locators, root, dry_run)
+    return result.model_dump(mode="json")
 
 
 @mcp.tool()

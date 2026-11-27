@@ -6,6 +6,7 @@ from framework_orchestrator.core.parsers.java_parser import (
     JavaParseError,
     guess_kind,
     method_signatures,
+    outline_class,
     parse_java_file,
     parse_java_source,
 )
@@ -109,3 +110,60 @@ def test_method_signatures_unknown_class() -> None:
 def test_method_signatures_bad_source() -> None:
     with pytest.raises(JavaParseError):
         method_signatures("class {", "X")
+
+
+LOCATOR_SOURCE = """package a.pages;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.support.*;
+
+public class MixedPage extends BasePage {
+    private final By userInput = By.id("user");
+    private final By quoted = By.cssSelector("a[title=\\"x\\"]");
+    @FindBy(css = "[data-testid='save']")
+    private WebElement saveButton;
+    @FindBy(how = How.XPATH, using = "//a")
+    private List<WebElement> rowLinks;
+    private final By joined =
+        By.xpath("//div" + "[@id='x']");
+    private final By dynamic = By.id(PREFIX + "x");
+    private WebDriver driver;
+    class Inner { By nested = By.id("n"); }
+}
+"""
+
+
+def test_outline_extracts_by_and_findby_locators() -> None:
+    outline = outline_class(LOCATOR_SOURCE, "MixedPage")
+    assert outline is not None
+    found = {(loc.name, loc.strategy, loc.value, loc.style) for loc in outline.locators}
+    assert found == {
+        ("userInput", "id", "user", "by"),
+        ("quoted", "css", 'a[title="x"]', "by"),
+        ("saveButton", "css", "[data-testid='save']", "findby"),
+        ("rowLinks", "xpath", "//a", "findby"),
+        ("joined", "xpath", "//div[@id='x']", "by"),
+        ("dynamic", "id", None, "by"),
+    }
+    assert "nested" not in outline.field_names
+    assert "driver" in outline.field_names
+
+
+def test_outline_locator_lines() -> None:
+    outline = outline_class(LOCATOR_SOURCE, "MixedPage")
+    assert outline is not None
+    lines = {loc.name: (loc.line, loc.end_line) for loc in outline.locators}
+    assert lines["userInput"] == (7, 7)
+    assert lines["saveButton"] == (9, 10)
+    assert lines["joined"] == (13, 14)
+    assert (outline.line, outline.body_line, outline.body_is_inline) == (6, 6, False)
+    assert outline.imports == ["org.openqa.selenium.By", "org.openqa.selenium.support.*"]
+    assert (outline.package_end_line, outline.imports_end_line) == (1, 4)
+
+
+def test_outline_inline_body_and_missing_class() -> None:
+    outline = outline_class("class X {}")
+    assert outline is not None and outline.body_is_inline
+    assert outline_class("interface Y {}") is None
+    with pytest.raises(JavaParseError):
+        outline_class("class {")

@@ -163,6 +163,25 @@ async def test_validate_registered(tmp_path: Path) -> None:
         assert dry["errors"][0]["code"] == "UNSUPPORTED_LEVEL"
 
 
+async def test_add_locators_over_stdio(tmp_path: Path) -> None:
+    page = tmp_path / "LoginPage.java"
+    page.write_text(
+        'class LoginPage {\n    private final By loginBtn = By.id("login");\n}\n', encoding="utf-8"
+    )
+    locators = [
+        {"name": "signInButton", "strategy": "id", "value": "login"},
+        {"name": "passwordInput", "strategy": "name", "value": "password"},
+    ]
+    args = {"page_class_path": "LoginPage.java", "locators": locators, "root": str(tmp_path)}
+    async with stdio_client(_params()) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        result = await _call(session, "add_locators", args)
+    assert result["status"] == "ok", result
+    assert [a["name"] for a in result["added"]] == ["passwordInput"]
+    assert result["skipped_duplicates"][0]["reason"] == "value_exists"
+    assert 'By passwordInput = By.name("password");' in page.read_text(encoding="utf-8")
+
+
 def _rpc(msg_id: int | None, method: str, params: dict[str, object]) -> str:
     msg: dict[str, object] = {"jsonrpc": "2.0", "method": method, "params": params}
     if msg_id is not None:

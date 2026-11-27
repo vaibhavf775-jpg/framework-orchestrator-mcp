@@ -135,12 +135,36 @@ with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving 
 **Purpose:** Insert only new, unique locators into a page class (Locator Agent).
 | Arg | Type | Notes |
 |---|---|---|
-| page_class_path | str | |
-| locators | list[{name, strategy, value}] | strategy: `id|css|xpath|name|testid` |
+| page_class_path | str | relative to root; Java only for now |
+| locators | list[{name, strategy, value}] | strategy: `id|css|xpath|name|testid` (`testid` = `data-testid` value) |
+| root | str | default "." |
 | dry_run | bool | default false |
 
-**Logic:** parse with AST, then drop entries whose `name` OR `(strategy,value)` already exists, then check names follow convention, then insert after the last locator field.
-**Returns** `{"status":"ok","added":[...],"skipped_duplicates":[{"name","reason":"name_exists|value_exists"}],"renamed":[...]}`
+**Logic** (javalang AST for detection, line-based insertion so untouched lines keep their formatting):
+1. Read existing locators: `By x = By.<method>("...")` fields and `@FindBy(...)` fields (including `how`/`using`).
+2. Reject invalid entries per entry: `INVALID_STRATEGY`, `INVALID_LOCATOR` (empty/multi-line value, quotes in a
+   testid), `INVALID_NAME` (not a camelCase Java identifier), `BRITTLE_LOCATOR` (absolute XPath such as `/html/body/...`).
+3. Skip `value_exists` when the normalised `(strategy, value)` is already in the class or earlier in the call
+   (values are trimmed, quotes unified and whitespace collapsed; `testid x` equals `css [data-testid='x']`).
+   Skip `name_exists` when any field of the class already has that name.
+4. A name repeated within one call with a new value is suffixed (`saveButton2`) and listed in `renamed`.
+5. Insert after the last existing locator; else after a `// ---- Locators ----` comment (and the comments under it);
+   else after the class body's `{`. The class's style is kept (`@FindBy` only when every existing locator uses it,
+   otherwise `private final By`). Missing imports are added. Line endings (LF/CRLF) are preserved.
+6. Write through `writer.py` (inside root; `dry_run` writes nothing).
+
+**Returns**
+```json
+{"status":"ok|partial|error","page_class_path":"src/main/java/com/x/pages/LoginPage.java","dry_run":false,"style":"by",
+ "added":[{"name":"passwordInput","strategy":"name","value":"password"}],
+ "skipped_duplicates":[{"name":"signInButton","reason":"value_exists","existing":"loginBtn"}],
+ "renamed":[{"requested":"saveButton","name":"saveButton2"}],
+ "errors":[{"file":"...","line":null,"message":"'absButton': absolute XPath is not allowed ...","code":"BRITTLE_LOCATOR"}]}
+```
+- `status`: `partial` when some entries were rejected, `error` when every entry was rejected (nothing written).
+- Tool failures (`{"status":"error","errors":[...]}` only): `ROOT_NOT_FOUND`, `OUTSIDE_ROOT`, `FILE_NOT_FOUND`,
+  `UNSUPPORTED_FILE`, `PARSE_ERROR`, `ENCODING_ERROR`, `CLASS_NOT_FOUND`, `UNSUPPORTED_LAYOUT` (body like `class X {}`
+  on one line), `WRITE_FAILED`.
 
 ### 8. `validate`
 **Purpose:** Run the project's build (or linter) and return structured errors. Writes nothing.
