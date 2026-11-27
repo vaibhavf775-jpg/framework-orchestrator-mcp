@@ -1,0 +1,108 @@
+# 02: Project Structure
+
+```
+framework-orchestrator/
+├── CLAUDE.md                        # Rules for Claude while building this repo
+├── README.md
+├── pyproject.toml                   # uv project; deps: mcp[cli], jinja2, pydantic, javalang, lxml, tree-sitter
+├── .vscode/
+│   └── mcp.json                     # Registers the server for Copilot in VS Code (dev testing)
+├── .mcp.json                        # Registers the server for Claude Code (project scope)
+│
+├── src/framework_orchestrator/
+│   ├── __init__.py
+│   ├── server.py                    # FastMCP: registers tools/prompts/resources ONLY
+│   ├── config.py                    # Paths to templates/, prompts/, conventions/
+│   ├── logging_setup.py             # stderr-only logging
+│   └── core/
+│       ├── models.py                # Pydantic models for all tool inputs/outputs
+│       ├── detector.py              # detect_project: build files, language, tool, pattern, classes
+│       ├── registry.py              # list_templates: discovers template packs + pack.yaml metadata
+│       ├── planner.py               # plan_framework: builds manifest, marks new/exists
+│       ├── scaffolder.py            # scaffold_framework: renders pack, skips existing
+│       ├── generator.py             # generate_class: skeleton + RICE-PoT instructions
+│       ├── locators.py              # add_locators: AST parse, dedupe, insert
+│       ├── writer.py                # write_file: safe, root-scoped, no-overwrite
+│       ├── validator.py             # validate: runs mvn/gradle/tsc/ruff, parses to JSON errors
+│       ├── prompt_loader.py         # Loads prompts/*.md, checks RICE-PoT sections, fills {{params}}
+│       └── parsers/
+│           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
+│           ├── ts_parser.py         # tree-sitter wrapper for Playwright TS
+│           └── python_parser.py     # ast wrapper for pytest/Selenium Python
+│
+├── templates/                       # Template packs (one folder per stack)
+│   └── selenium-java-testng-pom/
+│       ├── pack.yaml                # name, language, tool, pattern, build tool, variables, kinds
+│       ├── scaffold/                # Files rendered once by scaffold_framework
+│       │   ├── pom.xml.j2
+│       │   ├── testng.xml.j2
+│       │   ├── src/main/java/{{base_package_path}}/base/BasePage.java.j2
+│       │   ├── src/main/java/{{base_package_path}}/base/BaseTest.java.j2
+│       │   ├── src/main/java/{{base_package_path}}/driver/DriverFactory.java.j2
+│       │   ├── src/main/java/{{base_package_path}}/utils/ConfigReader.java.j2
+│       │   ├── src/test/resources/config.properties.j2
+│       │   └── CLAUDE.md.j2         # Conventions file dropped into the GENERATED framework
+│       └── kinds/                   # Per-class templates used by generate_class
+│           ├── page.java.j2
+│           ├── test.java.j2
+│           ├── util.java.j2
+│           └── api_client.java.j2
+│
+├── prompts/                         # MCP prompts (slash commands), all RICE-PoT
+│   ├── new-framework.md
+│   ├── new-page-class.md
+│   ├── add-locators.md
+│   └── jira-to-tests.md
+│
+├── conventions/                     # MCP resources: conventions://{pack}
+│   └── selenium-java-testng-pom.md
+│
+├── docs/                            # Design docs (this folder)
+│
+└── tests/
+    ├── conftest.py
+    ├── fixtures/                    # Sample projects: empty/, maven_pom/, partial_framework/
+    ├── unit/                        # One test file per core module
+    ├── test_prompts_rice_pot.py     # Fails if any prompt is missing a RICE-PoT section
+    └── integration/
+        └── test_mcp_server.py       # Spins up server with mcp client over stdio
+```
+
+## Module ownership rules
+- `server.py` imports from `core/` only. `core/` never imports from `server.py` or `mcp`.
+- `core/models.py` is the single source of truth for schemas, and must stay in sync with `docs/04-MCP-TOOLS-SPEC.md`.
+- Parsers return plain Pydantic models (`ClassInfo`, `LocatorInfo`), never raw AST objects.
+- Template packs are data, not code. Adding a pack must not require Python changes.
+
+## Client registration files
+
+`.vscode/mcp.json` (Copilot):
+```json
+{
+  "servers": {
+    "framework-orchestrator": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--directory", "${workspaceFolder}", "framework-orchestrator"]
+    }
+  }
+}
+```
+
+`.mcp.json` (Claude Code):
+```json
+{
+  "mcpServers": {
+    "framework-orchestrator": {
+      "command": "uv",
+      "args": ["run", "--directory", ".", "framework-orchestrator"]
+    }
+  }
+}
+```
+
+`pyproject.toml` entry point:
+```toml
+[project.scripts]
+framework-orchestrator = "framework_orchestrator.server:main"
+```

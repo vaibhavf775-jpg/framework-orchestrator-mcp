@@ -1,0 +1,80 @@
+# 05: Template Packs and Conventions
+
+## Template pack = one stack
+`templates/<pack-name>/` holds everything needed for one tool + language + pattern combination.
+Naming: `<tool>-<language>-<runner>-<pattern>`, e.g. `selenium-java-testng-pom`, `playwright-ts-test-pom`, `cucumber-java-junit5-bdd`.
+
+### `pack.yaml`
+```yaml
+name: selenium-java-testng-pom
+display_name: Selenium + Java + TestNG (Page Object Model)
+language: java
+test_tool: selenium
+runner: testng
+pattern: pom
+build_tool: maven
+detect:                       # used by detector.py to match an existing project
+  files: [pom.xml]
+  dependencies: [org.seleniumhq.selenium:selenium-java, org.testng:testng]
+variables:
+  - {name: base_package, default: com.company.automation, required: true}
+  - {name: java_version, default: "17"}
+  - {name: selenium_version, default: "4.27.0"}
+  - {name: testng_version, default: "7.10.2"}
+kinds:
+  page:       {template: kinds/page.java.j2,       path: "src/main/java/{{base_package_path}}/pages/{{name}}.java"}
+  test:       {template: kinds/test.java.j2,       path: "src/test/java/{{base_package_path}}/tests/{{name}}.java"}
+  util:       {template: kinds/util.java.j2,       path: "src/main/java/{{base_package_path}}/utils/{{name}}.java"}
+  api_client: {template: kinds/api_client.java.j2, path: "src/main/java/{{base_package_path}}/api/{{name}}.java"}
+naming:
+  page_suffix: Page
+  test_suffix: Test
+  locator_field: camelCase     # loginButton
+  locator_style: by_field      # private final By loginButton = By.id("...")
+```
+
+### Template rules
+1. Templates render **compilable** code even with every `TODO(llm)` left in place.
+2. Mark where the host LLM fills content: `// TODO(llm): <what to write>`.
+3. No business logic in templates, only structure, imports, base-class wiring and lifecycle hooks.
+4. Derived variables come from `scaffolder.py`, never from the user: `base_package_path` (dots to slashes), `name_camel`.
+5. Use `StrictUndefined` in Jinja2 so a missing variable fails loudly.
+
+### Example: `kinds/page.java.j2`
+```java
+package {{ base_package }}.pages;
+
+import {{ base_package }}.base.BasePage;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+
+/** {{ spec_summary }} */
+public class {{ name }} extends BasePage {
+
+    // ---- Locators ----
+    // TODO(llm): add locators as `private final By <camelName> = By.<strategy>("<value>");`
+
+    public {{ name }}(WebDriver driver) {
+        super(driver);
+    }
+
+    // ---- Actions ----
+    // TODO(llm): add one public method per user action; return next Page object for navigation
+}
+```
+
+## Conventions files (`conventions/<pack>.md`)
+- Exposed as MCP resource `conventions://<pack>`.
+- The host LLM reads it before generating, and `generate_class` instructions reference it.
+- Also rendered into the **generated** framework as `CLAUDE.md`, `AGENTS.md` and `.github/copilot-instructions.md`,
+  so later edits by any assistant keep following the same rules.
+- Keep it under about 150 lines. Use rules and short examples, not tutorials.
+
+## Adding a new stack (checklist)
+- [ ] `templates/<pack>/pack.yaml` with `detect`, `variables`, `kinds`, `naming`
+- [ ] `scaffold/` templates (build file, base classes, config, conventions file)
+- [ ] `kinds/` templates for each kind
+- [ ] `conventions/<pack>.md`
+- [ ] Fixture project in `tests/fixtures/<pack>/` plus a detector test
+- [ ] Golden-file render test in `tests/unit/test_scaffolder.py`
+- [ ] No Python code changes needed. If they are needed, the abstraction is wrong, so fix it in core.

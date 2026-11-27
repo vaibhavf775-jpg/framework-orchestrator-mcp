@@ -1,0 +1,152 @@
+# 04: MCP Tools, Prompts and Resources Specification
+
+Server name: `framework-orchestrator` · Transport: stdio · SDK: `mcp` Python (FastMCP)
+
+All tools return a dict with at least `status: "ok" | "error" | "partial"`.
+Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":str,"code":str}]}`.
+
+---
+
+## Tools
+
+### 0. `ping`
+**Purpose:** Health check that confirms the server is connected. **Args:** none.
+**Call when:** Verifying the server is reachable or checking its version. **Don't call** as part of real work.
+**Returns** `{"status":"ok","version":"0.1.0"}`
+
+### 1. `detect_project`
+**Purpose:** Inspect a workspace and report its automation stack and existing code.
+**Call when:** At the start of any framework or class request. **Don't call** repeatedly in one task.
+| Arg | Type | Default | Notes |
+|---|---|---|---|
+| root | str | "." | Workspace root |
+
+**Returns**
+```json
+{
+  "status": "ok",
+  "language": "java|typescript|python|unknown",
+  "build_tool": "maven|gradle|npm|uv|pip|none",
+  "test_tool": "selenium|playwright|restassured|cucumber|none",
+  "runner": "testng|junit5|pytest|playwright-test|none",
+  "pattern": "pom|bdd|screenplay|none",
+  "base_package": "com.acme.qa",
+  "matched_pack": "selenium-java-testng-pom|null",
+  "existing_classes": [{"name":"LoginPage","kind":"page","path":"..."}],
+  "conventions_resource": "conventions://selenium-java-testng-pom",
+  "is_empty": false
+}
+```
+
+### 2. `list_templates`
+**Purpose:** List available template packs. **Args:** none.
+**Returns** `{"status":"ok","packs":[{"name","language","test_tool","runner","pattern","kinds":["page","test",...],"variables":[...]}]}`
+
+### 3. `plan_framework`
+**Purpose:** Build a file manifest without writing anything. Show it to the user for approval.
+| Arg | Type | Notes |
+|---|---|---|
+| pack | str | from `list_templates` |
+| variables | dict | e.g. `{"base_package":"com.acme.qa","java_version":"17"}` |
+| classes | list[{kind,name,spec}] | optional initial classes |
+| root | str | default "." |
+
+**Returns**
+```json
+{"status":"ok","manifest_id":"uuid","files":[
+  {"path":"pom.xml","source":"scaffold","state":"new|exists"},
+  {"path":"src/test/java/.../LoginPage.java","source":"kind:page","state":"new"}
+],"instructions":"<RICE-PoT: present manifest as a table and ask user to approve>"}
+```
+
+### 4. `scaffold_framework`
+**Purpose:** Render the scaffold part of an approved manifest. Never overwrites.
+| Arg | Type | Notes |
+|---|---|---|
+| manifest_id | str | from `plan_framework` |
+| dry_run | bool | default false |
+
+**Returns** `{"status":"ok","created":[...],"skipped":[...],"next_tool":"generate_class"}`
+
+### 5. `generate_class`
+**Purpose:** Return a rendered class skeleton plus RICE-PoT instructions so the host LLM can write the body.
+**Does NOT write files.** The host then calls `write_file`.
+| Arg | Type | Notes |
+|---|---|---|
+| kind | str | `page|test|step|util|api_client` (allowed kinds come from the pack) |
+| name | str | PascalCase class name |
+| spec | str | Natural-language description from the user |
+| root | str | default "." |
+
+**Returns**
+```json
+{"status":"ok","target_path":"...","exists":false,
+ "skeleton":"<class with // TODO(llm): markers>",
+ "related_classes":[{"name":"BasePage","path":"...","public_methods":["click","type"]}],
+ "instructions":"<RICE-PoT from prompts/_internal/complete-class.md>",
+ "next_tool":"write_file"}
+```
+If `exists: true`, `instructions` tell the host to extend the class instead of recreating it.
+
+### 6. `write_file`
+**Purpose:** Safely write host-generated content.
+| Arg | Type | Notes |
+|---|---|---|
+| path | str | relative to root |
+| content | str | full file content |
+| root | str | default "." |
+| overwrite | bool | default false; true only when user explicitly approved |
+| dry_run | bool | default false |
+
+**Returns** `{"status":"ok","written":"path"}` or `{"status":"error","errors":[{"code":"EXISTS"|"OUTSIDE_ROOT",...}]}`
+
+### 7. `add_locators`
+**Purpose:** Insert only new, unique locators into a page class (Locator Agent).
+| Arg | Type | Notes |
+|---|---|---|
+| page_class_path | str | |
+| locators | list[{name, strategy, value}] | strategy: `id|css|xpath|name|testid` |
+| dry_run | bool | default false |
+
+**Logic:** parse with AST, then drop entries whose `name` OR `(strategy,value)` already exists, then check names follow convention, then insert after the last locator field.
+**Returns** `{"status":"ok","added":[...],"skipped_duplicates":[{"name","reason":"name_exists|value_exists"}],"renamed":[...]}`
+
+### 8. `validate`
+**Purpose:** Compile, lint and dry-run, then return structured errors.
+| Arg | Type | Notes |
+|---|---|---|
+| root | str | default "." |
+| level | str | `compile|lint|dryrun` (default `compile`) |
+
+**Commands by build tool:** maven runs `mvn -q -DskipTests compile test-compile`, npm runs `npx tsc --noEmit`, python runs `ruff check` + `python -m compileall`.
+**Returns** `{"status":"ok|error","errors":[{"file","line","message","code"}],"summary":"3 errors in 2 files"}`
+Timeout: 300 s. Output is parsed, never returned raw (raw output is capped at 2 KB in `raw_tail`).
+
+---
+
+## Prompts (slash commands)
+Loaded from `prompts/*.md`. Every file is RICE-PoT (see `03-RICE-POT-STANDARD.md`).
+
+| Name | Args | Purpose |
+|---|---|---|
+| `new-framework` | tool, language, pattern, requirements | Full flow: detect, plan, approve, scaffold, generate, validate |
+| `new-page-class` | page_name, description, html_snippet? | One page class plus locators |
+| `add-locators` | page_class_path, html_snippet | Locator Agent flow |
+| `jira-to-tests` | jira_text | Turn ticket text into test plus page classes |
+
+## Resources
+| URI | Content |
+|---|---|
+| `conventions://{pack}` | `conventions/{pack}.md`, the house style for that stack |
+| `template://{pack}/{kind}` | Raw Jinja template, for reference |
+
+## Tool docstring format (required)
+```
+<One-line summary.>
+
+Call when: <situations>.
+Do NOT call when: <situations>.
+Args: <name>: <meaning>.
+Returns: <keys and meaning>.
+Next: <tool usually called after this>.
+```

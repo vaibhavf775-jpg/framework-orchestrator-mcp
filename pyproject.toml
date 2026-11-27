@@ -1,0 +1,55 @@
+[project]
+name = "framework-orchestrator"
+version = "0.1.0"
+description = "MCP server that scaffolds QA automation frameworks and generates classes for coding assistants."
+readme = "README.md"
+authors = [
+    { name = "vaibhav775-jpg" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "javalang>=0.13.0",
+    "jinja2>=3.1.6",
+    "lxml>=6.2.0",
+    "mcp[cli]>=2.3.0",
+    "pydantic>=2",
+    "pyyaml>=6.0.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "lxml-stubs>=0.5.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[project.scripts]
+framework-orchestrator = "framework_orchestrator.server:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["T20"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["javalang", "javalang.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

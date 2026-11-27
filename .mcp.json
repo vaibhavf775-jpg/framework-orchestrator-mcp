@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "framework-orchestrator": {
+      "command": "uv",
+      "args": ["run", "--directory", ".", "framework-orchestrator"]
+    }
+  }
+}

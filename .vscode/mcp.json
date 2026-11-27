@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "framework-orchestrator": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--directory", "${workspaceFolder}", "framework-orchestrator"]
+    }
+  }
+}
