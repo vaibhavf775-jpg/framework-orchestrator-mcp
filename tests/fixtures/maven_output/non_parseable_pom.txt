@@ -1,0 +1,7 @@
+[ERROR] [ERROR] Some problems were encountered while processing the POMs:
+[FATAL] Non-parseable POM /repo/pom.xml: end tag name </dependency> must match start tag name <version> from line 25 (position: TEXT seen ...</version>\n    </dependency>... @27:18)  @ line 27, column 18
+ @ 
+[ERROR] The build could not read 1 project -> [Help 1]
+[ERROR]   
+[ERROR]   The project  (/repo/pom.xml) has 1 error
+[ERROR]     Non-parseable POM /repo/pom.xml: end tag name </dependency> must match start tag name <version> from line 25 (position: TEXT seen ...</version>\n    </dependency>... @27:18)  @ line 27, column 18 -> [Help 2]

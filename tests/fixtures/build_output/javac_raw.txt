@@ -1,0 +1,9 @@
+src\main\java\a\Broken.java:4: error: cannot find symbol
+        int x = missing;
+                ^
+  symbol:   variable missing
+  location: class Broken
+src\main\java\a\Broken.java:5: error: incompatible types: int cannot be converted to String
+        String s = 5;
+                   ^
+2 errors

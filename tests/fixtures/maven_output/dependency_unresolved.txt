@@ -1,0 +1,10 @@
+[ERROR] Failed to execute goal on project qa-automation: Could not resolve dependencies for project com.acme.qa:qa-automation:jar:1.0.0-SNAPSHOT
+[ERROR] dependency: org.testng:testng-does-not-exist:jar:7.10.2 (compile)
+[ERROR] 	Cannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact org.testng:testng-does-not-exist:jar:7.10.2 has not been downloaded from it before.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/DependencyResolutionException

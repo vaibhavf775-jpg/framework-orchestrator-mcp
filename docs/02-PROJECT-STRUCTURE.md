@@ -31,6 +31,7 @@ framework-orchestrator/
 │       ├── build_files.py           # Reads pom.xml (lxml) / package.json (json) into BuildInfo
 │       └── parsers/
 │           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
+│           ├── build_output.py      # Maven/javac/tsc/compileall/ruff output -> structured errors
 │           ├── ts_parser.py         # tree-sitter wrapper for Playwright TS
 │           └── python_parser.py     # ast wrapper for pytest/Selenium Python
 │

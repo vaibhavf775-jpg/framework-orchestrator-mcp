@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Unit | `tests/unit/` | Each `core/` module with fixtures | No |
 | Prompt lint | `tests/test_prompts_rice_pot.py` | All 7 RICE-PoT headings in order, front matter valid, no unfilled `{{vars}}` after render | No |
+| Build output | `tests/unit/test_build_output.py`, `test_validator.py` | Parsers replay captured output from `tests/fixtures/maven_output/` and `build_output/`; validator uses a fake runner | No |
 | Golden files | `tests/unit/test_scaffolder.py` | Rendered templates match `tests/golden/<pack>/` | No |
 | Integration | `tests/integration/` | Server over stdio using the `mcp` client: list tools, call each tool | No |
 | Compile smoke | `tests/smoke/` (marked `@pytest.mark.slow`) | Scaffold into a temp dir, then `mvn compile` / `tsc` | Yes (CI only) |

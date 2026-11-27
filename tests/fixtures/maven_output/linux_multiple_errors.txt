@@ -1,0 +1,24 @@
+[INFO] Scanning for projects...
+[INFO] --- compiler:3.13.0:compile (default-compile) @ acme-automation ---
+[INFO] Compiling 7 source files with javac [debug release 21] to target/classes
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR : 
+[INFO] -------------------------------------------------------------
+[ERROR] /repo/src/main/java/com/x/pages/LoginPage.java:[23,15] cannot find symbol
+  symbol:   method clickk(org.openqa.selenium.By)
+  location: class com.x.pages.LoginPage
+[ERROR] /repo/src/main/java/com/x/pages/LoginPage.java:[30,9] missing return statement
+[ERROR] /repo/src/main/java/com/x/pages/LeasePage.java:[12,22] incompatible types: int cannot be converted to java.lang.String
+[WARNING] /repo/src/main/java/com/x/utils/ConfigReader.java:[40,5] [deprecation] getProperty in Foo has been deprecated
+[INFO] 3 errors 
+[INFO] -------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  2.104 s
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project acme-automation: Compilation failure: Compilation failure: 
+[ERROR] /repo/src/main/java/com/x/pages/LoginPage.java:[23,15] cannot find symbol
+[ERROR]   symbol:   method clickk(org.openqa.selenium.By)
+[ERROR]   location: class com.x.pages.LoginPage
+[ERROR] /repo/src/main/java/com/x/pages/LoginPage.java:[30,9] missing return statement
+[ERROR] /repo/src/main/java/com/x/pages/LeasePage.java:[12,22] incompatible types: int cannot be converted to java.lang.String
+[ERROR] -> [Help 1]

@@ -149,6 +149,20 @@ async def test_generate_class_prompts_and_resources(tmp_path: Path) -> None:
             await session.read_resource("conventions://nope")
 
 
+async def test_validate_registered(tmp_path: Path) -> None:
+    async with stdio_client(_params()) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        tools = {t.name: t for t in (await session.list_tools()).tools}
+        assert "validate" in tools
+        level = tools["validate"].input_schema["properties"]["level"]
+        assert level["enum"] == ["compile", "lint", "dryrun"]
+        empty = await _call(session, "validate", {"root": str(tmp_path)})
+        assert empty["errors"][0]["code"] == "UNSUPPORTED_BUILD_TOOL"
+        (tmp_path / "pom.xml").write_text("<project/>", encoding="utf-8")
+        dry = await _call(session, "validate", {"root": str(tmp_path), "level": "dryrun"})
+        assert dry["errors"][0]["code"] == "UNSUPPORTED_LEVEL"
+
+
 def _rpc(msg_id: int | None, method: str, params: dict[str, object]) -> str:
     msg: dict[str, object] = {"jsonrpc": "2.0", "method": method, "params": params}
     if msg_id is not None:

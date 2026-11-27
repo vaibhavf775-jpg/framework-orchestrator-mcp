@@ -143,15 +143,40 @@ with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving 
 **Returns** `{"status":"ok","added":[...],"skipped_duplicates":[{"name","reason":"name_exists|value_exists"}],"renamed":[...]}`
 
 ### 8. `validate`
-**Purpose:** Compile, lint and dry-run, then return structured errors.
+**Purpose:** Run the project's build (or linter) and return structured errors. Writes nothing.
 | Arg | Type | Notes |
 |---|---|---|
 | root | str | default "." |
 | level | str | `compile|lint|dryrun` (default `compile`) |
 
-**Commands by build tool:** maven runs `mvn -q -DskipTests compile test-compile`, npm runs `npx tsc --noEmit`, python runs `ruff check` + `python -m compileall`.
-**Returns** `{"status":"ok|error","errors":[{"file","line","message","code"}],"summary":"3 errors in 2 files"}`
-Timeout: 300 s. Output is parsed, never returned raw (raw output is capped at 2 KB in `raw_tail`).
+**Commands** (fixed argument lists, never a shell; a project wrapper `mvnw`/`gradlew` wins over a global install):
+| build_tool | compile | lint |
+|---|---|---|
+| maven | `mvn -q -B -DskipTests compile test-compile` | - |
+| gradle | `gradle -q --console=plain compileJava compileTestJava` | - |
+| npm | `npx --no-install tsc --noEmit --pretty false` (never downloads tsc) | - |
+| uv | `uv run python -m compileall -q -x <skip> .` | `uv run ruff check --output-format=concise --no-cache .` |
+| pip | `python -m compileall -q -x <skip> .` | `ruff check --output-format=concise --no-cache .` |
+
+`dryrun` is not supported by any build tool yet (returns `UNSUPPORTED_LEVEL`). compileall skips `.venv`, `node_modules`,
+`build`, `dist`, `target` and `.git`, and writes `.pyc` files to a temp folder, not the repo.
+
+**Returns**
+```json
+{"status":"ok|error","build_tool":"maven","level":"compile","command":"mvn -q -B -DskipTests compile test-compile",
+ "errors":[{"file":"src/main/java/com/x/pages/LoginPage.java","line":23,
+            "message":"cannot find symbol (symbol: variable passwordField; location: class com.x.pages.LoginPage)","code":"COMPILE"}],
+ "summary":"1 error in 1 file","raw_tail":"<last 2 KB of output>"}
+```
+- `errors[].code`: `COMPILE` (compiler/syntax), `BUILD_CONFIG` (pom problems), `DEPENDENCY` (unresolvable artifact),
+  `LINT` (ruff rule), `BUILD` (failed build with no parseable error; read `raw_tail`).
+- `file` is relative to root (POSIX); Maven's Windows `/C:/...` form is handled. Maven's repeated errors are deduplicated.
+  javac detail lines (`symbol:`, `location:`) are appended to `message`. At most 50 errors are returned; `summary` counts all.
+- Timeout 300 s; on timeout the whole process tree is killed. The child gets no stdin (stdin is the MCP channel).
+- Tool failures (no `summary`): `ROOT_NOT_FOUND`, `UNSUPPORTED_BUILD_TOOL`, `UNSUPPORTED_LEVEL`, `TOOLCHAIN_MISSING`
+  (executable not on PATH or cannot start), `TIMEOUT`.
+- Prompts loop: validate → fix → validate, at most 3 rounds, and stop on `TOOLCHAIN_MISSING`, `TIMEOUT`,
+  `BUILD_CONFIG`, `DEPENDENCY` or errors in files the task did not create.
 
 ---
 

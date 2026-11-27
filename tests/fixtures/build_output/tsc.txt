@@ -1,0 +1,2 @@
+src/pages/login.page.ts(12,7): error TS2322: Type 'string' is not assignable to type 'number'.
+tests/login.spec.ts(3,10): error TS2305: Module '"../src/pages/login.page"' has no exported member 'LoginPag'.

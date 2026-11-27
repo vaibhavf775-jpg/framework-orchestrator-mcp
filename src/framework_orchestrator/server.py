@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
@@ -19,6 +19,7 @@ from framework_orchestrator.core import (
     registry,
     resources,
     scaffolder,
+    validator,
     writer,
 )
 from framework_orchestrator.core.errors import ToolError
@@ -166,6 +167,30 @@ def generate_class(kind: str, name: str, spec: str = "", root: str = ".") -> dic
     Next: write_file with the completed class.
     """
     return generator.generate_class(kind, name, spec, root, DATA_DIRS).model_dump(mode="json")
+
+
+@mcp.tool()
+def validate(
+    root: str = ".", level: Literal["compile", "lint", "dryrun"] = "compile"
+) -> dict[str, Any]:
+    """Build the project and return compiler/lint errors as structured data. Writes nothing.
+
+    Call when: after write_file or scaffold_framework, to check the code compiles; then fix the
+        reported errors and call it again (at most 3 rounds).
+    Do NOT call when: nothing changed since the last validate, or to run the test suite.
+    Args: root: absolute path of the user's workspace folder. level: "compile" (maven: mvn
+        compile + test-compile; gradle; npm: tsc --noEmit; python: compileall) or "lint"
+        (python: ruff). "dryrun" is not supported by any build tool yet.
+    Returns: status ("ok" | "error"); build_tool; level; command; errors [{file (root-relative),
+        line, message, code: COMPILE | BUILD_CONFIG | DEPENDENCY | LINT | BUILD}] (first 50);
+        summary, e.g. "3 errors in 2 files"; raw_tail (last 2 KB of output, context only).
+        Tool failures: {"status":"error","errors":[...]} with code TOOLCHAIN_MISSING (build tool
+        not installed: tell the user), TIMEOUT (over 300 s), UNSUPPORTED_LEVEL,
+        UNSUPPORTED_BUILD_TOOL or ROOT_NOT_FOUND.
+    Next: fix each error in its file and write_file (overwrite=true only for files you created
+        or the user approved changing), then validate again.
+    """
+    return validator.validate(root, level).model_dump(mode="json")
 
 
 def _resource_error(exc: ToolError) -> ResourceError:

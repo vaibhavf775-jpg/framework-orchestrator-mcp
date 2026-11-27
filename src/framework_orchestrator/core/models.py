@@ -245,3 +245,19 @@ class PromptSpec(BaseModel):
     description: str
     arguments: list[PromptArgumentSpec] = Field(default_factory=list)
     body: str
+
+
+# ---- Validation ----
+
+
+class ValidateResult(BaseModel):
+    """Outcome of one build/lint run. `errors` paths are root-relative; `raw_tail` is the last
+    2 KB of tool output, for context only."""
+
+    status: Literal["ok", "error"]
+    build_tool: BuildTool
+    level: str
+    command: str
+    errors: list[ErrorDetail]
+    summary: str
+    raw_tail: str

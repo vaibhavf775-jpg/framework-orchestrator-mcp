@@ -1,0 +1,6 @@
+*** Error compiling 'py\\bad.py'...
+  File "py\bad.py", line 1
+    def f(:
+          ^
+SyntaxError: invalid syntax
+

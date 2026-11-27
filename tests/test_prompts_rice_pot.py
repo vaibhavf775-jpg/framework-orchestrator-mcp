@@ -70,3 +70,13 @@ def test_numbered_instructions_and_must_rules(path: Path) -> None:
 def test_lint_rejects_broken_prompts(body: str) -> None:
     with pytest.raises(Exception, match="Sections|Empty"):
         check_rice_pot(body)
+
+
+@pytest.mark.parametrize(
+    "rel", ["_internal/complete-class.md", "_internal/extend-class.md", "new-framework.md"]
+)
+def test_validate_loop_is_bounded(rel: str) -> None:
+    instructions = _section(load_prompt(PROMPTS / rel).body, "Instructions")
+    assert "`validate`" in instructions
+    assert "3 validate rounds" in instructions
+    assert "TOOLCHAIN_MISSING" in instructions
