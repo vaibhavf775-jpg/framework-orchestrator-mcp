@@ -1,0 +1,17 @@
+{
+  "name": "{{ project_name }}",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright + TypeScript UI test framework (Page Object Model)",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "{{ playwright_version }}",
+    "@types/node": "{{ node_types_version }}",
+    "typescript": "{{ typescript_version }}"
+  }
+}

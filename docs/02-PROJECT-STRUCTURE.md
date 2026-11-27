@@ -32,7 +32,7 @@ framework-orchestrator/
 │       └── parsers/
 │           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
 │           ├── build_output.py      # Maven/javac/tsc/compileall/ruff output -> structured errors
-│           ├── ts_parser.py         # tree-sitter wrapper for Playwright TS
+│           ├── ts_parser.py         # (deferred) tree-sitter wrapper for Playwright TS
 │           └── python_parser.py     # ast wrapper for pytest/Selenium Python
 │
 ├── templates/                       # Template packs (one folder per stack)
@@ -54,6 +54,12 @@ framework-orchestrator/
 │           ├── test.java.j2
 │           ├── util.java.j2
 │           └── api_client.java.j2
+│   └── playwright-ts-test-pom/      # Second stack, data only (Phase 6)
+│       ├── pack.yaml
+│       ├── scaffold/                # package.json, tsconfig.json, playwright.config.ts, .gitignore,
+│       │                            #  pages/BasePage.ts, fixtures/index.ts, CLAUDE.md, AGENTS.md, .github/...
+│       ├── partials/
+│       └── kinds/                   # page.ts.j2 -> pages/<Name>.ts, test.spec.ts.j2 -> tests/<nameCamel>.spec.ts
 │
 ├── prompts/                         # MCP prompts (slash commands), all RICE-PoT
 │   ├── new-framework.md
@@ -66,7 +72,8 @@ framework-orchestrator/
 │       └── extend-class.md          #   generate_class, class already exists
 │
 ├── conventions/                     # MCP resources: conventions://{pack}
-│   └── selenium-java-testng-pom.md
+│   ├── selenium-java-testng-pom.md
+│   └── playwright-ts-test-pom.md
 │
 ├── docs/                            # Design docs (this folder)
 │

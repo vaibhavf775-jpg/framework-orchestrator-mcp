@@ -48,7 +48,7 @@ Classes: page LoginPage (login form, signIn returns DashboardPage) · page Lease
 - MUST: write every file through `write_file` or `scaffold_framework`
 - MUST NOT: overwrite existing files unless the user explicitly asks
 - MUST NOT: hardcode credentials or URLs; use the config reader
-- MUST NOT: use Thread.sleep or fixed waits; use explicit waits from BasePage
+- MUST NOT: use fixed sleeps (`Thread.sleep`, `waitForTimeout`); use the explicit or auto-waiting helpers from BasePage
 - MUST: stop after 3 validate rounds; never loop further
 
 ## Output

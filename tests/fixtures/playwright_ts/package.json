@@ -1,0 +1,10 @@
+{
+  "name": "sample-playwright",
+  "private": true,
+  "scripts": { "test": "playwright test" },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
+  }
+}

@@ -44,6 +44,9 @@ naming:
    with `{% include "partials/<file>.j2" %}`. The selenium pack renders `CLAUDE.md`, `AGENTS.md` and
    `.github/copilot-instructions.md` from one partial.
 5. Use `StrictUndefined` in Jinja2 so a missing variable fails loudly.
+8. `generate_class` re-derives variables from the existing project: `base_package` comes from detection, every
+   other variable uses its default. So a pack may mark only `base_package` as `required: true`; any other variable
+   needs a default and `required: false`, or `generate_class` fails with `MISSING_VARIABLE`.
 
 ### Example: `kinds/page.java.j2`
 ```java
@@ -83,3 +86,9 @@ public class {{ name }} extends BasePage {
 - [ ] Fixture project in `tests/fixtures/<pack>/` plus a detector test
 - [ ] Golden-file render test in `tests/unit/test_scaffolder.py`
 - [ ] No Python code changes needed. If they are needed, the abstraction is wrong, so fix it in core.
+
+### Shipped packs
+| Pack | Detect | Kinds | Notes |
+|---|---|---|---|
+| `selenium-java-testng-pom` | `pom.xml` + selenium-java + testng | page, test, util, api_client | Full support, including `add_locators` |
+| `playwright-ts-test-pom` | `package.json` + `@playwright/test` | page, test | Data only (Phase 6). Generated project passes `npx tsc --noEmit` (TS 6.0.3 pinned; 7.0.2 also verified). No TS parser yet: `existing_classes`, `pattern` and `related_classes` are empty for TS projects, and `add_locators` returns `UNSUPPORTED_FILE` |
