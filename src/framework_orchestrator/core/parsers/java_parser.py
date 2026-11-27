@@ -6,34 +6,14 @@ from typing import Any
 
 import javalang
 
-from framework_orchestrator.core.models import ClassInfo, ClassKind, LocatorInfo, LocatorStyle
+from framework_orchestrator.core.models import ClassInfo, LocatorInfo, LocatorStyle
+from framework_orchestrator.core.parsers.common import SourceParseError, guess_kind
 
-_PAGE_BASES = {"BasePage"}
-_TEST_BASES = {"BaseTest"}
-_STEP_SUFFIXES = ("Steps", "StepDefs", "StepDefinitions")
-_API_SUFFIXES = ("ApiClient", "Client", "Api")
-_UTIL_SUFFIXES = ("Utils", "Util", "Helper", "Helpers", "Reader", "Factory", "Manager")
+__all__ = ["JavaParseError", "guess_kind", "method_signatures", "outline_class"]
 
 
-class JavaParseError(Exception):
+class JavaParseError(SourceParseError):
     """Source could not be parsed as Java."""
-
-
-def guess_kind(name: str, extends: str | None) -> ClassKind:
-    """Guess a class kind from its name suffix and direct superclass."""
-    if name.startswith("Base") and len(name) > 4 and name[4].isupper():
-        return "base"
-    if extends in _PAGE_BASES or name.endswith("Page"):
-        return "page"
-    if extends in _TEST_BASES or name.endswith(("Test", "Tests")):
-        return "test"
-    if name.endswith(_STEP_SUFFIXES):
-        return "step"
-    if name.endswith(_API_SUFFIXES):
-        return "api_client"
-    if name.endswith(_UTIL_SUFFIXES):
-        return "util"
-    return "other"
 
 
 def _simple_type_name(ref: Any) -> str | None:
@@ -118,8 +98,14 @@ def method_signatures(source: str, class_name: str, include_protected: bool = Fa
 
 _BY_METHODS = {"cssSelector": "css"}  # other By.<method> names are kept as the strategy
 _FINDBY_KEYS = ("id", "name", "css", "xpath", "className", "linkText", "partialLinkText", "tagName")
-_HOW = {"CSS": "css", "CLASS_NAME": "className", "LINK_TEXT": "linkText",
-        "PARTIAL_LINK_TEXT": "partialLinkText", "TAG_NAME": "tagName", "ID_OR_NAME": "idOrName"}
+_HOW = {
+    "CSS": "css",
+    "CLASS_NAME": "className",
+    "LINK_TEXT": "linkText",
+    "PARTIAL_LINK_TEXT": "partialLinkText",
+    "TAG_NAME": "tagName",
+    "ID_OR_NAME": "idOrName",
+}
 _ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "0": "\0"}
 
 
@@ -212,8 +198,9 @@ def _field_locators(field: Any, tokens: list[Any]) -> list[LocatorInfo]:
     start = min([pos.line] + [a.position.line for a in field.annotations if a.position])
     end = _end_line(tokens, pos.line, pos.column)
     return [
-        LocatorInfo(name=d.name, strategy=parsed[0], value=parsed[1], line=start,
-                    end_line=end, style=style)
+        LocatorInfo(
+            name=d.name, strategy=parsed[0], value=parsed[1], line=start, end_line=end, style=style
+        )
         for d in field.declarators
     ]
 

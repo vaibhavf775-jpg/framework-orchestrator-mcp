@@ -1,9 +1,22 @@
-"""Pydantic models for tool inputs/outputs. Keep in sync with docs/04-MCP-TOOLS-SPEC.md."""
+"""Pydantic models for tool inputs/outputs. Keep in sync with docs/04-MCP-TOOLS-SPEC.md.
+
+Split into submodules to stay small; import everything from `framework_orchestrator.core.models`.
+"""
 
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from framework_orchestrator.core.models.errors import ErrorDetail, ErrorResult
+from framework_orchestrator.core.models.locators import (
+    AddLocatorsResult,
+    LocatorInfo,
+    LocatorRequest,
+    LocatorStyle,
+    RenamedLocator,
+    SkippedLocator,
+)
 
 Language = Literal["java", "typescript", "python", "unknown"]
 BuildTool = Literal["maven", "gradle", "npm", "uv", "pip", "none"]
@@ -11,20 +24,6 @@ TestTool = Literal["selenium", "playwright", "restassured", "cucumber", "none"]
 Runner = Literal["testng", "junit5", "pytest", "playwright-test", "none"]
 Pattern = Literal["pom", "bdd", "screenplay", "none"]
 ClassKind = Literal["page", "test", "step", "util", "api_client", "base", "other"]
-
-
-class ErrorDetail(BaseModel):
-    """One structured error. `file` is relative to the root it refers to."""
-
-    file: str | None = None
-    line: int | None = None
-    message: str
-    code: str
-
-
-class ErrorResult(BaseModel):
-    status: Literal["error"] = "error"
-    errors: list[ErrorDetail]
 
 
 # ---- Template packs (pack.yaml) ----
@@ -263,52 +262,13 @@ class ValidateResult(BaseModel):
     raw_tail: str
 
 
-# ---- Locators ----
-
-LocatorStyle = Literal["by", "findby"]
-
-
-class LocatorInfo(BaseModel):
-    """A locator field found in a page class. `strategy` is normalised (`cssSelector` -> `css`);
-    `value` is None when it is not a string literal. Lines are 1-based; `line` is the first line
-    of the declaration (its annotation, for @FindBy) and `end_line` the line of its `;`."""
-
-    name: str
-    strategy: str
-    value: str | None
-    line: int
-    end_line: int
-    style: LocatorStyle
-
-
-class LocatorRequest(BaseModel):
-    """A locator to add. `strategy` is one of id, css, xpath, name, testid (data-testid)."""
-
-    name: str
-    strategy: str
-    value: str
-
-
-class SkippedLocator(BaseModel):
-    name: str
-    reason: Literal["name_exists", "value_exists"]
-    existing: str  # name of the field (or earlier request) it clashes with
-
-
-class RenamedLocator(BaseModel):
-    requested: str
-    name: str
-
-
-class AddLocatorsResult(BaseModel):
-    """`errors` lists rejected entries (INVALID_STRATEGY, INVALID_LOCATOR, INVALID_NAME,
-    BRITTLE_LOCATOR); status is "partial" if some were rejected, "error" if nothing was added."""
-
-    status: Literal["ok", "partial", "error"] = "ok"
-    page_class_path: str
-    dry_run: bool = False
-    style: LocatorStyle
-    added: list[LocatorRequest]
-    skipped_duplicates: list[SkippedLocator]
-    renamed: list[RenamedLocator]
-    errors: list[ErrorDetail] = Field(default_factory=list)
+__all__ = [
+    "AddLocatorsResult",
+    "ErrorDetail",
+    "ErrorResult",
+    "LocatorInfo",
+    "LocatorRequest",
+    "LocatorStyle",
+    "RenamedLocator",
+    "SkippedLocator",
+]

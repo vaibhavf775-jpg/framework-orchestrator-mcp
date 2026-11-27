@@ -3,7 +3,7 @@
 import re
 import uuid
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -56,8 +56,15 @@ def _scalar(name: str, value: Any) -> str:
     return str(value)
 
 
-def resolve_variables(pack: PackInfo, supplied: Mapping[str, Any]) -> dict[str, str]:
-    """Merge supplied values with pack defaults and validate them against the pack."""
+def resolve_variables(
+    pack: PackInfo, supplied: Mapping[str, Any], enforce: Collection[str] | None = None
+) -> dict[str, str]:
+    """Merge supplied values with pack defaults and validate them against the pack.
+
+    `required` is enforced for every variable, or only for those in `enforce` when given
+    (generate_class: the variables its kind template actually uses); others fall back to
+    their default.
+    """
     known = {v.name for v in pack.variables}
     unknown = sorted(set(supplied) - known)
     if unknown:
@@ -67,7 +74,7 @@ def resolve_variables(pack: PackInfo, supplied: Mapping[str, Any]) -> dict[str, 
     for var in pack.variables:
         if var.name in supplied:
             value = _scalar(var.name, supplied[var.name])
-        elif var.required:
+        elif var.required and (enforce is None or var.name in enforce):
             raise ToolError("MISSING_VARIABLE", f"Variable '{var.name}' is required")
         elif var.default is not None:
             value = var.default

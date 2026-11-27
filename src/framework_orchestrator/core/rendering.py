@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import jinja2
+from jinja2 import meta
+
+# Derived variable -> the pack/user variable it is computed from.
+_DERIVED_FROM = {"base_package_path": "base_package", "name_camel": "name"}
 
 
 def derive_variables(variables: Mapping[str, Any]) -> dict[str, Any]:
@@ -47,3 +51,22 @@ def scaffold_entries(pack_dir: Path, variables: Mapping[str, Any]) -> list[tuple
         target = file.relative_to(scaffold_dir).as_posix().removesuffix(".j2")
         entries.append((template, render_path(target, variables)))
     return entries
+
+
+def template_variables(pack_dir: Path, template: str, path_template: str = "") -> set[str]:
+    """Variables a template (following its `{% include %}`s) and a path pattern reference.
+    Derived names are mapped to their sources, e.g. `base_package_path` -> `base_package`."""
+    env = _environment(pack_dir)
+    names: set[str] = set()
+    pending, seen = [template], set()
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        source, _, _ = env.loader.get_source(env, current)  # type: ignore[union-attr]
+        ast = env.parse(source)
+        names |= meta.find_undeclared_variables(ast)
+        pending += [t for t in meta.find_referenced_templates(ast) if t]
+    names |= meta.find_undeclared_variables(jinja2.Environment().parse(path_template))
+    return {_DERIVED_FROM.get(name, name) for name in names}

@@ -63,4 +63,5 @@ export class LoginPage extends BasePage {
 ## Style
 - TypeScript `strict`, 2-space indent, single quotes, semicolons, explicit return types on public methods.
 - Type-only imports use `import type`. No `any`. JSDoc on public methods. No commented-out code.
-- `add_locators` supports Java pages only: edit TypeScript page objects directly, following the rules above.
+- Add locators with the `add_locators` tool (strategies `role` + `accessible_name`, `label`, `testid`, `placeholder`,
+  `text`, `id`, `name`, `css`, `xpath`); it keeps this file's style and skips duplicates.

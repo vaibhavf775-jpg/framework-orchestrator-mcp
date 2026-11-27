@@ -45,8 +45,9 @@ naming:
    `.github/copilot-instructions.md` from one partial.
 5. Use `StrictUndefined` in Jinja2 so a missing variable fails loudly.
 8. `generate_class` re-derives variables from the existing project: `base_package` comes from detection, every
-   other variable uses its default. So a pack may mark only `base_package` as `required: true`; any other variable
-   needs a default and `required: false`, or `generate_class` fails with `MISSING_VARIABLE`.
+   other variable uses its default. `required` is enforced there only for variables the kind template (with its
+   includes) or kind path references, so scaffold-only variables such as `project_name` may be `required: true`.
+   A variable a kind uses must either be detectable (`base_package`) or have a sensible default.
 
 ### Example: `kinds/page.java.j2`
 ```java
@@ -86,9 +87,11 @@ public class {{ name }} extends BasePage {
 - [ ] Fixture project in `tests/fixtures/<pack>/` plus a detector test
 - [ ] Golden-file render test in `tests/unit/test_scaffolder.py`
 - [ ] No Python code changes needed. If they are needed, the abstraction is wrong, so fix it in core.
+- [ ] A new *language* (not just a new stack) needs a parser in `core/parsers/` registered in `parsers/sources.py`,
+      and, for `add_locators`, a `LocatorEditor` registered in `core/locators.py`.
 
 ### Shipped packs
 | Pack | Detect | Kinds | Notes |
 |---|---|---|---|
 | `selenium-java-testng-pom` | `pom.xml` + selenium-java + testng | page, test, util, api_client | Full support, including `add_locators` |
-| `playwright-ts-test-pom` | `package.json` + `@playwright/test` | page, test | Data only (Phase 6). Generated project passes `npx tsc --noEmit` (TS 6.0.3 pinned; 7.0.2 also verified). No TS parser yet: `existing_classes`, `pattern` and `related_classes` are empty for TS projects, and `add_locators` returns `UNSUPPORTED_FILE` |
+| `playwright-ts-test-pom` | `package.json` + `@playwright/test` | page, test | Data only (Phase 6). Generated project passes `npx tsc --noEmit` (TS 6.0.3 pinned; 7.0.2 also verified). TS classes are parsed with tree-sitter (`existing_classes`, `pattern`, `related_classes`), and `add_locators` edits Playwright pages (`role`, `label`, `placeholder`, `text` strategies) |

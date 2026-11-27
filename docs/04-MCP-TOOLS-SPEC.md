@@ -39,6 +39,9 @@ Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":
 ```
 - `kind` is one of `page|test|step|util|api_client|base|other`, guessed from the class-name suffix and direct superclass.
 - `base_package` is the common package of existing classes minus a trailing layer (`pages`, `tests`, ...), falling back to the pom `groupId`.
+- `existing_classes` comes from parsing source files: Java (`*.java`, javalang) and TypeScript (`*.ts` except `*.d.ts`,
+  tree-sitter). Only the build file's language is scanned; when it is `unknown`, every supported language is, and
+  `language` is inferred from the classes found. TypeScript classes have `package: null`.
 - Unparseable source files are skipped (logged to stderr), not reported as errors.
 - Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE` (malformed pom.xml / package.json; `file` names it).
 
@@ -107,11 +110,15 @@ Error codes: `ROOT_NOT_FOUND`, `UNKNOWN_PACK`, `MISSING_VARIABLE`, `UNKNOWN_VARI
  "next_tool":"write_file"}
 ```
 - The pack and `base_package` come from `detect_project` on `root`; other pack variables use their defaults.
+  `required` is enforced only for variables the kind's template (following `{% include %}`s) or target path
+  actually uses, so scaffold-only variables (e.g. `project_name`) never block generation. A used variable that
+  cannot be detected fails with `MISSING_VARIABLE` naming the variable and the kind.
 - `exists` is true when the pack's target file exists, or a class with the same name exists elsewhere in the
   project (then `target_path` is that file). `instructions` then come from `prompts/_internal/extend-class.md`
   and tell the host to extend the class (keeping existing signatures) and get confirmation before `overwrite=true`.
 - `related_classes`: the skeleton's superclass (its public **and protected** methods) plus, for `page`/`test`/`step`
-  kinds, existing page classes (public methods), at most 25. Methods are Java-style signatures.
+  kinds, existing page classes (public methods), at most 25. Signatures are in the class's language:
+  Java `void click(By locator)`, TypeScript `click(locator: Locator): Promise<void>` (static and `#private` excluded).
 - The class doc comment is the first line of `spec` (sanitised so it cannot break the comment).
 - Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE`, `NO_MATCHED_PACK` (no pack matches the project: scaffold
   first), `UNKNOWN_PACK`, `UNKNOWN_KIND`, `INVALID_NAME`, `MISSING_VARIABLE`, `INVALID_VARIABLE`, `OUTSIDE_ROOT`,
@@ -135,27 +142,46 @@ with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving 
 **Purpose:** Insert only new, unique locators into a page class (Locator Agent).
 | Arg | Type | Notes |
 |---|---|---|
-| page_class_path | str | relative to root; Java only for now |
-| locators | list[{name, strategy, value}] | strategy: `id|css|xpath|name|testid` (`testid` = `data-testid` value) |
+| page_class_path | str | relative to root; a Java (`.java`) or TypeScript (`.ts`) page class |
+| locators | list[{name, strategy, value, accessible_name?}] | strategy: `id|css|xpath|name|testid` (`testid` = `data-testid` value); TypeScript also `role|label|placeholder|text`. `accessible_name` = the `name` option of a `role` locator |
 | root | str | default "." |
 | dry_run | bool | default false |
 
-**Logic** (javalang AST for detection, line-based insertion so untouched lines keep their formatting):
-1. Read existing locators: `By x = By.<method>("...")` fields and `@FindBy(...)` fields (including `how`/`using`).
-2. Reject invalid entries per entry: `INVALID_STRATEGY`, `INVALID_LOCATOR` (empty/multi-line value, quotes in a
-   testid), `INVALID_NAME` (not a camelCase Java identifier), `BRITTLE_LOCATOR` (absolute XPath such as `/html/body/...`).
-3. Skip `value_exists` when the normalised `(strategy, value)` is already in the class or earlier in the call
-   (values are trimmed, quotes unified and whitespace collapsed; `testid x` equals `css [data-testid='x']`).
-   Skip `name_exists` when any field of the class already has that name.
+**Logic** (AST for detection: javalang for Java, tree-sitter for TypeScript; line-based insertion so untouched lines
+keep their formatting). `core/locators.py` is language-independent; `java_edit.py` / `ts_edit.py` parse and insert.
+1. Read existing locators.
+   - Java: `By x = By.<method>("...")` fields and `@FindBy(...)` fields (including `how`/`using`).
+   - TypeScript: `readonly x: Locator` fields, `this.x = <page>.<locator call>` assignments in the constructor and
+     `readonly x = this.page.<locator call>` initializers, where the call is `locator`, `getByRole`, `getByTestId`,
+     `getByLabel`, `getByPlaceholder`, `getByText`, `getByAltText` or `getByTitle`.
+2. Reject invalid entries per entry: `INVALID_STRATEGY` (not allowed for this language), `INVALID_LOCATOR`
+   (empty/multi-line value, quotes in a testid, role not an ARIA role word, `accessible_name` without `role`),
+   `INVALID_NAME` (not a camelCase identifier, a reserved word, or `page`/`constructor` in TypeScript),
+   `BRITTLE_LOCATOR` (absolute XPath such as `/html/body/...`).
+3. Skip `value_exists` when the locator is already in the class or earlier in the call. Values are trimmed, quotes
+   unified and whitespace collapsed, and equivalent forms match: `testid x` = `css [data-testid='x']` =
+   `getByTestId('x')`; TypeScript `id x` = `locator('#x')`; `role button` + `accessible_name Save` =
+   `getByRole('button', { name: 'Save' })`. Chained or non-literal calls (`page.locator('form').getByText(...)`)
+   only match the same text. Skip `name_exists` when any member of the class (field, method or, in TypeScript,
+   constructor parameter property) already has that name.
 4. A name repeated within one call with a new value is suffixed (`saveButton2`) and listed in `renamed`.
 5. Insert after the last existing locator; else after a `// ---- Locators ----` comment (and the comments under it);
-   else after the class body's `{`. The class's style is kept (`@FindBy` only when every existing locator uses it,
-   otherwise `private final By`). Missing imports are added. Line endings (LF/CRLF) are preserved.
+   else after the class body's `{`. The class's style is kept. Missing imports are added. Line endings (LF/CRLF) are preserved.
+   - Java: `@FindBy` only when every existing locator uses it, otherwise `private final By`.
+   - TypeScript `constructor` style (the class has a constructor and no initializer locators): `readonly x: Locator;`
+     declarations plus `this.x = page.getByRole(...)` after the last locator assignment, else after `super(...)`
+     (and the comments under it). The receiver is the constructor's `Page` parameter, else `this.page`. `Locator` is
+     added to the `@playwright/test` import (`type Locator` in a value import), or a new type import is added.
+   - TypeScript `initializer` style (no constructor, or initializer locators exist): `readonly x = this.page.<call>;`.
+   - TypeScript rendering: `id` → `locator('#id')` (or `[id="..."]`), `css` → `locator(css)`, `xpath` →
+     `locator('xpath=...')`, `name` → `locator('[name="..."]')`, `testid` → `getByTestId`, `role` → `getByRole(role,
+     { name })`, `label` / `placeholder` / `text` → `getByLabel` / `getByPlaceholder` / `getByText`.
 6. Write through `writer.py` (inside root; `dry_run` writes nothing).
 
 **Returns**
 ```json
-{"status":"ok|partial|error","page_class_path":"src/main/java/com/x/pages/LoginPage.java","dry_run":false,"style":"by",
+{"status":"ok|partial|error","page_class_path":"src/main/java/com/x/pages/LoginPage.java","dry_run":false,
+ "style":"by|findby|constructor|initializer",
  "added":[{"name":"passwordInput","strategy":"name","value":"password"}],
  "skipped_duplicates":[{"name":"signInButton","reason":"value_exists","existing":"loginBtn"}],
  "renamed":[{"requested":"saveButton","name":"saveButton2"}],
@@ -163,8 +189,8 @@ with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving 
 ```
 - `status`: `partial` when some entries were rejected, `error` when every entry was rejected (nothing written).
 - Tool failures (`{"status":"error","errors":[...]}` only): `ROOT_NOT_FOUND`, `OUTSIDE_ROOT`, `FILE_NOT_FOUND`,
-  `UNSUPPORTED_FILE`, `PARSE_ERROR`, `ENCODING_ERROR`, `CLASS_NOT_FOUND`, `UNSUPPORTED_LAYOUT` (body like `class X {}`
-  on one line), `WRITE_FAILED`.
+  `UNSUPPORTED_FILE` (not `.java` / `.ts`), `PARSE_ERROR` (including any TypeScript syntax error), `ENCODING_ERROR`,
+  `CLASS_NOT_FOUND`, `UNSUPPORTED_LAYOUT` (class or constructor body like `class X {}` on one line), `WRITE_FAILED`.
 
 ### 8. `validate`
 **Purpose:** Run the project's build (or linter) and return structured errors. Writes nothing.

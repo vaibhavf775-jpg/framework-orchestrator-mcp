@@ -3,7 +3,8 @@ from typing import Any
 
 import pytest
 
-from framework_orchestrator.core.locators import add_locators, is_absolute_xpath, locator_key
+from framework_orchestrator.core.locator_rules import is_absolute_xpath, locator_key
+from framework_orchestrator.core.locators import add_locators
 from framework_orchestrator.core.models import AddLocatorsResult, ErrorResult, LocatorRequest
 
 PAGE = "src/main/java/com/x/pages/LoginPage.java"
@@ -254,8 +255,8 @@ def test_unparseable_and_non_java_files(tmp_path: Path) -> None:
     _page(tmp_path, "public class {")
     bad = add_locators(PAGE, [], tmp_path)
     assert isinstance(bad, ErrorResult) and bad.errors[0].code == "PARSE_ERROR"
-    (tmp_path / "page.ts").write_text("x", encoding="utf-8")
-    ts = add_locators("page.ts", [], tmp_path)
+    (tmp_path / "page.py").write_text("x", encoding="utf-8")
+    ts = add_locators("page.py", [], tmp_path)
     assert isinstance(ts, ErrorResult) and ts.errors[0].code == "UNSUPPORTED_FILE"
 
 

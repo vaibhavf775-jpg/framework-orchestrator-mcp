@@ -15,13 +15,20 @@ framework-orchestrator/
 │   ├── config.py                    # Paths to templates/, prompts/, conventions/
 │   ├── logging_setup.py             # stderr-only logging
 │   └── core/
-│       ├── models.py                # Pydantic models for all tool inputs/outputs
+│       ├── models/                  # Pydantic models for all tool inputs/outputs (import from core.models)
+│       │   ├── __init__.py          #   packs, detection, planning, generation, validation
+│       │   ├── errors.py            #   ErrorDetail / ErrorResult
+│       │   └── locators.py          #   add_locators request/result
 │       ├── detector.py              # detect_project: build files, language, tool, pattern, classes
 │       ├── registry.py              # list_templates: discovers template packs + pack.yaml metadata
 │       ├── planner.py               # plan_framework: builds manifest, marks new/exists
 │       ├── scaffolder.py            # scaffold_framework: renders pack, skips existing
 │       ├── generator.py             # generate_class: skeleton + RICE-PoT instructions
-│       ├── locators.py              # add_locators: AST parse, dedupe, insert
+│       ├── locators.py              # add_locators: language-independent validation + dedupe, picks an editor
+│       ├── locator_rules.py         # Locator validation, value normalisation, LocatorEditor contract
+│       ├── java_edit.py             # Java locator editor (By / @FindBy fields)
+│       ├── ts_edit.py               # TypeScript locator editor (Playwright Locator members)
+│       ├── source_lines.py          # Line-based insertion helpers (marker, indent, newline-safe)
 │       ├── writer.py                # write_file: safe, root-scoped, no-overwrite
 │       ├── errors.py                # ToolError(code, message, file) -> ErrorResult
 │       ├── validator.py             # validate: runs mvn/gradle/tsc/ruff, parses to JSON errors
@@ -30,10 +37,13 @@ framework-orchestrator/
 │       ├── rendering.py             # Jinja2 (StrictUndefined) rendering + derived variables
 │       ├── build_files.py           # Reads pom.xml (lxml) / package.json (json) into BuildInfo
 │       └── parsers/
+│           ├── common.py            # SourceParseError + class-kind guessing shared by languages
+│           ├── sources.py           # Language registry: parser per language / file suffix
 │           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
 │           ├── build_output.py      # Maven/javac/tsc/compileall/ruff output -> structured errors
-│           ├── ts_parser.py         # (deferred) tree-sitter wrapper for Playwright TS
-│           └── python_parser.py     # ast wrapper for pytest/Selenium Python
+│           ├── ts_parser.py         # tree-sitter wrapper for TypeScript: classes, method signatures
+│           ├── ts_locators.py       # tree-sitter: Playwright locator members of a TS page class
+│           └── python_parser.py     # (future) ast wrapper for pytest/Selenium Python
 │
 ├── templates/                       # Template packs (one folder per stack)
 │   └── selenium-java-testng-pom/

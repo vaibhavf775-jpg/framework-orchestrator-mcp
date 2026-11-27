@@ -174,23 +174,24 @@ def generate_class(kind: str, name: str, spec: str = "", root: str = ".") -> dic
 def add_locators(
     page_class_path: str, locators: list[LocatorRequest], root: str = ".", dry_run: bool = False
 ) -> dict[str, Any]:
-    """Insert only new, unique locator fields into an existing Java page class (Locator Agent).
+    """Insert only new, unique locators into an existing page class (Locator Agent).
 
-    Call when: a page class exists and you chose locators for new elements (e.g. from an HTML
-        snippet). Send every locator you want; the server does the deduplication.
+    Call when: a Java (Selenium) or TypeScript (Playwright) page class exists and you chose
+        locators for new elements, e.g. from HTML. Send them all; the server deduplicates.
     Do NOT call when: the page class does not exist yet (generate_class), or to change or
         remove existing locators (edit the file and write_file).
-    Args: page_class_path: path relative to root, e.g. src/main/java/com/x/pages/LoginPage.java.
-        locators: [{name (camelCase + element suffix, e.g. signInButton), strategy (id | css |
-        xpath | name | testid, where testid means data-testid), value}]. root: absolute path of
-        the user's workspace folder. dry_run: report what would be added, write nothing.
+    Args: page_class_path: path relative to root, e.g. pages/LoginPage.ts. locators: [{name
+        (camelCase + element suffix, e.g. signInButton), strategy, value, accessible_name?}];
+        strategy: id | css | xpath | name | testid (data-testid value), plus role | label |
+        placeholder | text for TypeScript; accessible_name: role's name option ("Sign in").
+        root: absolute path of the user's workspace folder. dry_run: write nothing.
     Returns: status ("ok" | "partial": some entries rejected | "error"); page_class_path;
-        dry_run; style ("by" | "findby", matching the class); added [{name, strategy, value}];
-        skipped_duplicates [{name, reason: name_exists | value_exists, existing}]; renamed
-        [{requested, name}] (same name twice in one call); errors: rejected entries with code
-        BRITTLE_LOCATOR (absolute XPath), INVALID_NAME, INVALID_STRATEGY or INVALID_LOCATOR.
-        Tool failures: ROOT_NOT_FOUND, OUTSIDE_ROOT, FILE_NOT_FOUND, UNSUPPORTED_FILE,
-        PARSE_ERROR, ENCODING_ERROR, CLASS_NOT_FOUND, UNSUPPORTED_LAYOUT, WRITE_FAILED.
+        dry_run; style (Java "by" | "findby"; TS "constructor" | "initializer", matching the
+        class); added; skipped_duplicates [{name, reason: name_exists | value_exists,
+        existing}]; renamed [{requested, name}]; errors: rejected entries with code
+        BRITTLE_LOCATOR, INVALID_NAME, INVALID_STRATEGY or INVALID_LOCATOR. Tool failures:
+        ROOT_NOT_FOUND, OUTSIDE_ROOT, FILE_NOT_FOUND, UNSUPPORTED_FILE, PARSE_ERROR,
+        ENCODING_ERROR, CLASS_NOT_FOUND, UNSUPPORTED_LAYOUT, WRITE_FAILED.
     Next: validate.
     """
     result = locator_agent.add_locators(page_class_path, locators, root, dry_run)

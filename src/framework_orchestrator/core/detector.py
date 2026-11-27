@@ -2,6 +2,7 @@
 
 import logging
 import os
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeVar
@@ -12,12 +13,14 @@ from framework_orchestrator.core.models import (
     DetectResult,
     ErrorDetail,
     ErrorResult,
+    Language,
     PackInfo,
     Pattern,
     Runner,
     TestTool,
 )
-from framework_orchestrator.core.parsers.java_parser import JavaParseError, parse_java_file
+from framework_orchestrator.core.parsers.common import SourceParseError
+from framework_orchestrator.core.parsers.sources import LANGUAGES, SourceLanguage, for_path
 from framework_orchestrator.core.registry import discover_packs
 
 logger = logging.getLogger(__name__)
@@ -60,14 +63,26 @@ def _walk_files(root: Path, suffixes: tuple[str, ...]) -> Iterator[Path]:
                 yield Path(dirpath) / filename
 
 
-def _scan_classes(root: Path) -> list[ClassInfo]:
+def _scan_classes(root: Path, language: Language) -> list[ClassInfo]:
+    """Classes in source files of `language`, or of every supported language when unknown."""
+    langs = [lang for lang in LANGUAGES if language in ("unknown", lang.language)]
     classes: list[ClassInfo] = []
-    for file in _walk_files(root, (".java",)):
+    for file in _walk_files(root, tuple(s for lang in langs for s in lang.suffixes)):
+        parser: SourceLanguage | None = next((lang for lang in langs if lang.handles(file)), None)
+        if parser is None:
+            continue
         try:
-            classes.extend(parse_java_file(file, root))
-        except (JavaParseError, OSError) as exc:
-            logger.warning("Skipping unparseable Java file: %s", exc)
+            source = file.read_text(encoding="utf-8", errors="replace")
+            classes.extend(parser.parse_source(source, file.relative_to(root).as_posix()))
+        except (SourceParseError, OSError) as exc:
+            logger.warning("Skipping unparseable source file: %s", exc)
     return classes
+
+
+def _infer_language(classes: list[ClassInfo]) -> Language:
+    """Language of most classes found, for projects whose build file does not say."""
+    counts = Counter(lang.language for c in classes if (lang := for_path(c.path)))
+    return counts.most_common(1)[0][0] if counts else "unknown"
 
 
 def _base_package(classes: list[ClassInfo], group_id: str | None) -> str | None:
@@ -116,10 +131,8 @@ def _is_empty(root: Path) -> bool:
 
 
 def _build_result(root: Path, build: BuildInfo, packs: list[PackInfo]) -> DetectResult:
-    classes = _scan_classes(root)
-    language = build.language
-    if language == "unknown" and classes:
-        language = "java"
+    classes = _scan_classes(root, build.language)
+    language = build.language if build.language != "unknown" else _infer_language(classes)
     matched = _match_pack(root, build.dependencies, packs)
     return DetectResult(
         language=language,

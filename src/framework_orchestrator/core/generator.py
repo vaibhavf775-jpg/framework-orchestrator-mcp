@@ -17,15 +17,16 @@ from framework_orchestrator.core.models import (
     PackInfo,
     RelatedClass,
 )
-from framework_orchestrator.core.parsers.java_parser import (
-    JavaParseError,
-    method_signatures,
-    parse_java_source,
-)
+from framework_orchestrator.core.parsers.common import SourceParseError
+from framework_orchestrator.core.parsers.sources import for_path
 from framework_orchestrator.core.planner import class_target, resolve_variables, validate_classes
 from framework_orchestrator.core.prompt_loader import NOT_PROVIDED, PromptError, render_internal
 from framework_orchestrator.core.registry import get_pack
-from framework_orchestrator.core.rendering import derive_variables, render_template
+from framework_orchestrator.core.rendering import (
+    derive_variables,
+    render_template,
+    template_variables,
+)
 from framework_orchestrator.core.writer import resolve_inside_root
 
 logger = logging.getLogger(__name__)
@@ -62,12 +63,27 @@ def _load_pack(detected: DetectResult, dirs: DataDirs) -> PackInfo:
     return pack
 
 
-def _variables(pack: PackInfo, detected: DetectResult) -> dict[str, str]:
-    """Pack defaults plus the detected base package, validated like plan_framework input."""
+def _variables(
+    pack: PackInfo, detected: DetectResult, kind: str, dirs: DataDirs
+) -> dict[str, str]:
+    """Pack defaults plus detected values, validated like plan_framework input. Only variables
+    the kind's template or path uses must be known; scaffold-only ones keep their default."""
     supplied: dict[str, str] = {}
     if pack.variable("base_package") is not None and detected.base_package:
         supplied["base_package"] = detected.base_package
-    return resolve_variables(pack, supplied)
+    spec = pack.kinds[kind]
+    used = template_variables(dirs.templates / pack.name, spec.template, spec.path)
+    try:
+        return resolve_variables(pack, supplied, enforce=used)
+    except ToolError as exc:
+        if exc.code != "MISSING_VARIABLE":
+            raise
+        raise ToolError(
+            "MISSING_VARIABLE",
+            f"{exc.message} by the '{kind}' template and could not be detected from the "
+            "project (for base_package: add a class under the base package or set the build "
+            "file's groupId).",
+        ) from exc
 
 
 def _locate(
@@ -83,13 +99,15 @@ def _locate(
     return target.relative_to(root).as_posix(), False
 
 
-def _superclass(pack: PackInfo, skeleton: str, target: str) -> str | None:
-    if pack.language != "java":
+def _superclass(skeleton: str, target: str) -> str | None:
+    """Superclass the rendered skeleton extends, parsed with the target file's language."""
+    lang = for_path(target)
+    if lang is None:
         return None
     try:
-        classes = parse_java_source(skeleton, target)
-    except JavaParseError:
-        logger.warning("Rendered skeleton for %s does not parse as Java", target)
+        classes = lang.parse_source(skeleton, target)
+    except SourceParseError:
+        logger.warning("Rendered skeleton for %s does not parse as %s", target, lang.language)
         return None
     return classes[0].extends if classes else None
 
@@ -110,12 +128,13 @@ def _related(
     """Existing classes to reuse, with the method signatures the new class may call."""
     related: list[RelatedClass] = []
     for info in _related_candidates(kind, name, superclass, detected.existing_classes):
+        lang = for_path(info.path)
+        if lang is None:
+            continue
         try:
             source = (root / info.path).read_text(encoding="utf-8", errors="replace")
-            methods = method_signatures(
-                source, info.name, include_protected=info.name == superclass
-            )
-        except (OSError, JavaParseError) as exc:
+            methods = lang.method_signatures(source, info.name, info.name == superclass)
+        except (OSError, SourceParseError) as exc:
             logger.warning("Skipping related class %s: %s", info.path, exc)
             continue
         related.append(
@@ -144,7 +163,7 @@ def _generate(cls: ClassRequest, root: Path, dirs: DataDirs) -> GenerateResult |
         return detected
     pack = _load_pack(detected, dirs)
     validate_classes(pack, [cls])
-    variables = _variables(pack, detected)
+    variables = _variables(pack, detected, cls.kind, dirs)
     target_path, exists = _locate(root, pack, cls, variables, detected)
     render_vars = derive_variables(
         {**variables, "name": cls.name, "spec_summary": spec_summary(cls.name, cls.spec)}
@@ -152,7 +171,7 @@ def _generate(cls: ClassRequest, root: Path, dirs: DataDirs) -> GenerateResult |
     skeleton = render_template(
         dirs.templates / pack.name, pack.kinds[cls.kind].template, render_vars
     )
-    superclass = _superclass(pack, skeleton, target_path)
+    superclass = _superclass(skeleton, target_path)
     return GenerateResult(
         pack=pack.name,
         target_path=target_path,
