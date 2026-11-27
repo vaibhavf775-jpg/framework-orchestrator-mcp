@@ -11,7 +11,7 @@ framework-orchestrator/
 │
 ├── src/framework_orchestrator/
 │   ├── __init__.py
-│   ├── server.py                    # FastMCP: registers tools/prompts/resources ONLY
+│   ├── server.py                    # MCPServer (mcp 2.x): registers tools/prompts/resources ONLY
 │   ├── config.py                    # Paths to templates/, prompts/, conventions/
 │   ├── logging_setup.py             # stderr-only logging
 │   └── core/
@@ -25,6 +25,8 @@ framework-orchestrator/
 │       ├── writer.py                # write_file: safe, root-scoped, no-overwrite
 │       ├── validator.py             # validate: runs mvn/gradle/tsc/ruff, parses to JSON errors
 │       ├── prompt_loader.py         # Loads prompts/*.md, checks RICE-PoT sections, fills {{params}}
+│       ├── rendering.py             # Jinja2 (StrictUndefined) rendering + derived variables
+│       ├── build_files.py           # Reads pom.xml (lxml) / package.json (json) into BuildInfo
 │       └── parsers/
 │           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
 │           ├── ts_parser.py         # tree-sitter wrapper for Playwright TS
@@ -35,13 +37,13 @@ framework-orchestrator/
 │       ├── pack.yaml                # name, language, tool, pattern, build tool, variables, kinds
 │       ├── scaffold/                # Files rendered once by scaffold_framework
 │       │   ├── pom.xml.j2
-│       │   ├── testng.xml.j2
+│       │   ├── src/test/resources/testng.xml.j2   (location per conventions file)
 │       │   ├── src/main/java/{{base_package_path}}/base/BasePage.java.j2
 │       │   ├── src/main/java/{{base_package_path}}/base/BaseTest.java.j2
 │       │   ├── src/main/java/{{base_package_path}}/driver/DriverFactory.java.j2
 │       │   ├── src/main/java/{{base_package_path}}/utils/ConfigReader.java.j2
 │       │   ├── src/test/resources/config.properties.j2
-│       │   └── CLAUDE.md.j2         # Conventions file dropped into the GENERATED framework
+│       │   └── CLAUDE.md.j2         # Conventions file dropped into the GENERATED framework ({{ conventions }} injected by scaffolder)
 │       └── kinds/                   # Per-class templates used by generate_class
 │           ├── page.java.j2
 │           ├── test.java.j2

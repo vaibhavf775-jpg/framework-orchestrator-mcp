@@ -18,7 +18,7 @@ detect:                       # used by detector.py to match an existing project
   dependencies: [org.seleniumhq.selenium:selenium-java, org.testng:testng]
 variables:
   - {name: base_package, default: com.company.automation, required: true}
-  - {name: java_version, default: "17"}
+  - {name: java_version, default: "21"}
   - {name: selenium_version, default: "4.27.0"}
   - {name: testng_version, default: "7.10.2"}
 kinds:

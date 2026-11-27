@@ -48,6 +48,7 @@ when NOT to call it, its arguments and what it returns.
 
 ## Coding standards
 - Python 3.11+, `uv` for dependencies, `ruff` + `mypy --strict`, `pytest`.
+- MCP SDK is `mcp` 2.x: use `MCPServer` from `mcp.server.mcpserver` (FastMCP no longer exists). Decorators are `@mcp.tool()`, `@mcp.prompt()`, `@mcp.resource()`.
 - Pydantic v2 models for every tool input/output in `core/models.py`.
 - Logging goes to **stderr only**, because stdout is the MCP stdio channel. Never `print()` in server code.
 - Keep each function under 40 lines and each module under 300 lines.

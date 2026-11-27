@@ -1,0 +1,71 @@
+package {{ base_package }}.driver;
+
+import {{ base_package }}.utils.ConfigReader;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.edge.EdgeDriver;
+import org.openqa.selenium.edge.EdgeOptions;
+import org.openqa.selenium.firefox.FirefoxDriver;
+import org.openqa.selenium.firefox.FirefoxOptions;
+
+/** Creates and holds one WebDriver per thread. Drivers are resolved by Selenium Manager. */
+public final class DriverFactory {
+
+    private static final ThreadLocal<WebDriver> DRIVER = new ThreadLocal<>();
+
+    private DriverFactory() {
+    }
+
+    /** Creates a driver for the configured browser and binds it to the current thread. */
+    public static WebDriver initDriver() {
+        String browser = ConfigReader.get("browser").trim().toLowerCase();
+        boolean headless = ConfigReader.getBoolean("headless");
+        WebDriver driver;
+        switch (browser) {
+            case "firefox":
+                FirefoxOptions firefox = new FirefoxOptions();
+                if (headless) {
+                    firefox.addArguments("-headless");
+                }
+                driver = new FirefoxDriver(firefox);
+                break;
+            case "edge":
+                EdgeOptions edge = new EdgeOptions();
+                if (headless) {
+                    edge.addArguments("--headless=new");
+                }
+                driver = new EdgeDriver(edge);
+                break;
+            case "chrome":
+                ChromeOptions chrome = new ChromeOptions();
+                if (headless) {
+                    chrome.addArguments("--headless=new");
+                }
+                driver = new ChromeDriver(chrome);
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported browser: " + browser);
+        }
+        DRIVER.set(driver);
+        return driver;
+    }
+
+    /** Returns the current thread's driver. */
+    public static WebDriver getDriver() {
+        WebDriver driver = DRIVER.get();
+        if (driver == null) {
+            throw new IllegalStateException("Driver not initialised; call initDriver() first");
+        }
+        return driver;
+    }
+
+    /** Quits and unbinds the current thread's driver, if any. */
+    public static void quitDriver() {
+        WebDriver driver = DRIVER.get();
+        if (driver != null) {
+            driver.quit();
+            DRIVER.remove();
+        }
+    }
+}

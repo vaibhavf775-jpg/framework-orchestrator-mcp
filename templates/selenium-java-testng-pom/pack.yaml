@@ -1,0 +1,26 @@
+name: selenium-java-testng-pom
+display_name: Selenium + Java + TestNG (Page Object Model)
+language: java
+test_tool: selenium
+runner: testng
+pattern: pom
+build_tool: maven
+detect:
+  files: [pom.xml]
+  dependencies: [org.seleniumhq.selenium:selenium-java, org.testng:testng]
+variables:
+  - {name: base_package, default: com.company.automation, required: true}
+  - {name: artifact_id, default: qa-automation}
+  - {name: java_version, default: "21"}
+  - {name: selenium_version, default: "4.27.0"}
+  - {name: testng_version, default: "7.10.2"}
+kinds:
+  page:       {template: kinds/page.java.j2,       path: "src/main/java/{{base_package_path}}/pages/{{name}}.java"}
+  test:       {template: kinds/test.java.j2,       path: "src/test/java/{{base_package_path}}/tests/{{name}}.java"}
+  util:       {template: kinds/util.java.j2,       path: "src/main/java/{{base_package_path}}/utils/{{name}}.java"}
+  api_client: {template: kinds/api_client.java.j2, path: "src/main/java/{{base_package_path}}/api/{{name}}.java"}
+naming:
+  page_suffix: Page
+  test_suffix: Test
+  locator_field: camelCase
+  locator_style: by_field

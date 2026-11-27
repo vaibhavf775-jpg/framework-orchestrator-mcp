@@ -19,13 +19,13 @@ Commit after each phase.
 
 ```markdown
 ## Role
-You are a senior Python engineer experienced with the MCP Python SDK (FastMCP), uv and pytest.
+You are a senior Python engineer experienced with the MCP Python SDK 2.x (MCPServer), uv and pytest.
 
 ## Instructions
 1. Read CLAUDE.md, docs/01-ARCHITECTURE.md and docs/02-PROJECT-STRUCTURE.md.
 2. Initialise a uv project named framework-orchestrator with a src layout.
-3. Add dependencies: mcp[cli], jinja2, pydantic>=2, pyyaml, javalang, lxml; dev deps: pytest, ruff, mypy.
-4. Create src/framework_orchestrator/server.py with a FastMCP server named "framework-orchestrator", a `main()` entry point, and one tool `ping` that returns {"status":"ok","version":...}.
+3. Add dependencies: mcp[cli]>=2,<3, jinja2, pydantic>=2, pyyaml, javalang, lxml; dev deps: pytest, ruff, mypy.
+4. Create src/framework_orchestrator/server.py with an MCPServer (mcp 2.x) named "framework-orchestrator", a `main()` entry point, and one tool `ping` that returns {"status":"ok","version":...}.
 5. Create logging_setup.py that logs to stderr only.
 6. Create .vscode/mcp.json and .mcp.json exactly as in docs/02-PROJECT-STRUCTURE.md.
 7. Create the empty folder structure from docs/02 with placeholder __init__.py files.
@@ -77,7 +77,7 @@ You are a senior QA automation architect and Python engineer who knows Maven, Se
 10. Run ruff, mypy and pytest.
 
 ## Context
-- First target stack: Selenium + Java 17 + TestNG + POM + Maven.
+- First target stack: Selenium + Java 21 + TestNG + POM + Maven.
 - server.py stays thin and delegates to core/.
 
 ## Example

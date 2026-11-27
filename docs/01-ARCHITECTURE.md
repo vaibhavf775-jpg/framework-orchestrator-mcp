@@ -27,7 +27,7 @@ The assistant uses FrameworkOrchestrator to produce a consistent, compilable fra
 └─────┼────────────────────────────────────────────────────────────────────────┘
       ▼
 ┌──────────────────────── framework-orchestrator (Python) ─────────────────────┐
-│ server.py (FastMCP: thin registration layer)                                 │
+│ server.py (MCPServer: thin registration layer)                               │
 │   ├─ Tools ─────► core/detector.py     detect_project                        │
 │   │              core/registry.py     list_templates                         │
 │   │              core/planner.py      plan_framework (manifest, no writes)   │

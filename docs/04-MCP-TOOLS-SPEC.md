@@ -1,6 +1,6 @@
 # 04: MCP Tools, Prompts and Resources Specification
 
-Server name: `framework-orchestrator` · Transport: stdio · SDK: `mcp` Python (FastMCP)
+Server name: `framework-orchestrator` · Transport: stdio · SDK: `mcp` Python 2.x (`MCPServer` from `mcp.server.mcpserver`, formerly FastMCP)
 
 All tools return a dict with at least `status: "ok" | "error" | "partial"`.
 Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":str,"code":str}]}`.
@@ -19,7 +19,7 @@ Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":
 **Call when:** At the start of any framework or class request. **Don't call** repeatedly in one task.
 | Arg | Type | Default | Notes |
 |---|---|---|---|
-| root | str | "." | Workspace root |
+| root | str | "." | Workspace root. Hosts should pass an absolute path: "." resolves against the server's working directory. |
 
 **Returns**
 ```json
@@ -30,24 +30,29 @@ Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":
   "test_tool": "selenium|playwright|restassured|cucumber|none",
   "runner": "testng|junit5|pytest|playwright-test|none",
   "pattern": "pom|bdd|screenplay|none",
-  "base_package": "com.acme.qa",
+  "base_package": "com.acme.qa|null",
   "matched_pack": "selenium-java-testng-pom|null",
-  "existing_classes": [{"name":"LoginPage","kind":"page","path":"..."}],
-  "conventions_resource": "conventions://selenium-java-testng-pom",
+  "existing_classes": [{"name":"LoginPage","kind":"page","path":"...","extends":"BasePage","package":"com.acme.qa.pages"}],
+  "conventions_resource": "conventions://selenium-java-testng-pom|null",
   "is_empty": false
 }
 ```
+- `kind` is one of `page|test|step|util|api_client|base|other`, guessed from the class-name suffix and direct superclass.
+- `base_package` is the common package of existing classes minus a trailing layer (`pages`, `tests`, ...), falling back to the pom `groupId`.
+- Unparseable source files are skipped (logged to stderr), not reported as errors.
+- Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE` (malformed pom.xml / package.json; `file` names it).
 
 ### 2. `list_templates`
 **Purpose:** List available template packs. **Args:** none.
-**Returns** `{"status":"ok","packs":[{"name","language","test_tool","runner","pattern","kinds":["page","test",...],"variables":[...]}]}`
+**Returns** `{"status":"ok|partial","packs":[{"name","display_name","language","test_tool","runner","pattern","build_tool","kinds":["page","test",...],"variables":[{"name","default","required"}]}],"errors":[...]}`
+Invalid `pack.yaml` files are skipped and reported in `errors` with code `INVALID_PACK`, making the status `partial`.
 
 ### 3. `plan_framework`
 **Purpose:** Build a file manifest without writing anything. Show it to the user for approval.
 | Arg | Type | Notes |
 |---|---|---|
 | pack | str | from `list_templates` |
-| variables | dict | e.g. `{"base_package":"com.acme.qa","java_version":"17"}` |
+| variables | dict | e.g. `{"base_package":"com.acme.qa","java_version":"21"}` |
 | classes | list[{kind,name,spec}] | optional initial classes |
 | root | str | default "." |
 
