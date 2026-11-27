@@ -36,3 +36,14 @@ def render_path(path_template: str, variables: Mapping[str, Any]) -> str:
     """Render a target path pattern such as `src/main/java/{{base_package_path}}/X.java`."""
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, autoescape=False)
     return env.from_string(path_template).render(**variables)
+
+
+def scaffold_entries(pack_dir: Path, variables: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """List (template, target path) pairs for every `scaffold/**/*.j2` file in the pack."""
+    scaffold_dir = pack_dir / "scaffold"
+    entries: list[tuple[str, str]] = []
+    for file in sorted(scaffold_dir.rglob("*.j2")):
+        template = file.relative_to(pack_dir).as_posix()
+        target = file.relative_to(scaffold_dir).as_posix().removesuffix(".j2")
+        entries.append((template, render_path(target, variables)))
+    return entries

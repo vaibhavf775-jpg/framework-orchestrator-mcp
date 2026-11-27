@@ -1,5 +1,6 @@
 """Pydantic models for tool inputs/outputs. Keep in sync with docs/04-MCP-TOOLS-SPEC.md."""
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,11 +31,15 @@ class ErrorResult(BaseModel):
 
 
 class PackVariable(BaseModel):
+    """A pack variable. `required` means the caller must supply it; `pattern` is a full-match
+    regex the value must satisfy (it keeps values that end up in paths safe)."""
+
     model_config = ConfigDict(extra="forbid")
 
     name: str
     default: str | None = None
     required: bool = False
+    pattern: str | None = None
 
 
 class PackKind(BaseModel):
@@ -130,3 +135,69 @@ class DetectResult(BaseModel):
     existing_classes: list[ClassInfo]
     conventions_resource: str | None
     is_empty: bool
+
+
+# ---- Planning, scaffolding and writing ----
+
+
+class DataDirs(BaseModel):
+    """Server data folders: templates/, prompts/ and conventions/."""
+
+    templates: Path
+    prompts: Path
+    conventions: Path
+
+
+class ClassRequest(BaseModel):
+    """A class the user wants generated: kind from the pack, PascalCase name, free-text spec."""
+
+    kind: str
+    name: str
+    spec: str = ""
+
+
+class ManifestFile(BaseModel):
+    path: str
+    source: str  # "scaffold" or "kind:<kind>"
+    state: Literal["new", "exists"]
+
+
+class Manifest(BaseModel):
+    """A plan awaiting approval. `root` is absolute; `variables` include defaults."""
+
+    manifest_id: str
+    pack: str
+    root: str
+    variables: dict[str, str]
+    files: list[ManifestFile]
+    classes: list[ClassRequest]
+
+
+class PlanResult(BaseModel):
+    status: Literal["ok"] = "ok"
+    manifest_id: str
+    files: list[ManifestFile]
+    instructions: str
+
+
+class PendingClass(BaseModel):
+    kind: str
+    name: str
+    spec: str
+    target_path: str
+
+
+class ScaffoldResult(BaseModel):
+    status: Literal["ok", "partial"] = "ok"
+    dry_run: bool = False
+    created: list[str]
+    skipped: list[str]
+    pending_classes: list[PendingClass] = Field(default_factory=list)
+    errors: list[ErrorDetail] = Field(default_factory=list)
+    next_tool: str = "generate_class"
+
+
+class WriteResult(BaseModel):
+    status: Literal["ok"] = "ok"
+    written: str
+    dry_run: bool = False

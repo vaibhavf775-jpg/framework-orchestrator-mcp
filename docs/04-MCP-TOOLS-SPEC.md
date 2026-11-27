@@ -52,9 +52,10 @@ Invalid `pack.yaml` files are skipped and reported in `errors` with code `INVALI
 | Arg | Type | Notes |
 |---|---|---|
 | pack | str | from `list_templates` |
-| variables | dict | e.g. `{"base_package":"com.acme.qa","java_version":"21"}` |
+| variables | dict | e.g. `{"base_package":"com.acme.qa","java_version":"21"}`. Variables marked `required` in pack.yaml must be supplied; others fall back to their default. Numbers are stringified. |
 | classes | list[{kind,name,spec}] | optional initial classes |
-| root | str | default "." |
+| root | str | default "." (pass an absolute path; must exist) |
+| exclude | list[str] | optional scaffold paths the user removed; the host re-plans with them so the approved manifest is exactly what gets written |
 
 **Returns**
 ```json
@@ -63,6 +64,11 @@ Invalid `pack.yaml` files are skipped and reported in `errors` with code `INVALI
   {"path":"src/test/java/.../LoginPage.java","source":"kind:page","state":"new"}
 ],"instructions":"<RICE-PoT: present manifest as a table and ask user to approve>"}
 ```
+Manifests are kept in memory (newest 100) and are not persisted: after a server restart `scaffold_framework` returns
+`MANIFEST_NOT_FOUND` and the host must re-plan and get approval again.
+Error codes: `ROOT_NOT_FOUND`, `UNKNOWN_PACK`, `MISSING_VARIABLE`, `UNKNOWN_VARIABLE`, `INVALID_VARIABLE`
+(fails the variable's `pattern`), `UNKNOWN_KIND`, `INVALID_NAME` (class name not PascalCase), `DUPLICATE_CLASS`,
+`UNKNOWN_EXCLUDE` (not a scaffold file in this plan), `OUTSIDE_ROOT`, `TEMPLATE_ERROR`, `PROMPT_ERROR`.
 
 ### 4. `scaffold_framework`
 **Purpose:** Render the scaffold part of an approved manifest. Never overwrites.
@@ -71,7 +77,16 @@ Invalid `pack.yaml` files are skipped and reported in `errors` with code `INVALI
 | manifest_id | str | from `plan_framework` |
 | dry_run | bool | default false |
 
-**Returns** `{"status":"ok","created":[...],"skipped":[...],"next_tool":"generate_class"}`
+**Returns**
+```json
+{"status":"ok|partial","dry_run":false,"created":["pom.xml",...],"skipped":["<existing, untouched>"],
+ "pending_classes":[{"kind":"page","name":"LoginPage","spec":"...","target_path":"src/main/java/.../LoginPage.java"}],
+ "errors":[],"next_tool":"generate_class"}
+```
+- Only `source: "scaffold"` files are written; `kind:*` entries come back as `pending_classes` for `generate_class`.
+- With `dry_run`, `created` lists what would be written and nothing touches disk.
+- A manifest can be re-run; files created by the first run are then `skipped`.
+- Error codes: `MANIFEST_NOT_FOUND`, `UNKNOWN_PACK`, `ROOT_NOT_FOUND`; per-file `TEMPLATE_ERROR` / write errors make the status `partial`.
 
 ### 5. `generate_class`
 **Purpose:** Return a rendered class skeleton plus RICE-PoT instructions so the host LLM can write the body.
@@ -103,7 +118,9 @@ If `exists: true`, `instructions` tell the host to extend the class instead of r
 | overwrite | bool | default false; true only when user explicitly approved |
 | dry_run | bool | default false |
 
-**Returns** `{"status":"ok","written":"path"}` or `{"status":"error","errors":[{"code":"EXISTS"|"OUTSIDE_ROOT",...}]}`
+**Returns** `{"status":"ok","written":"path","dry_run":false}` or `{"status":"error","errors":[{"code":...}]}`
+with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving outside root), `NOT_A_FILE`,
+`ROOT_NOT_FOUND` or `WRITE_FAILED`. Content is written as UTF-8 with newlines unchanged.
 
 ### 7. `add_locators`
 **Purpose:** Insert only new, unique locators into a page class (Locator Agent).

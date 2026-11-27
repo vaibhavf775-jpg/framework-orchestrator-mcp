@@ -58,6 +58,50 @@ async def test_tools_over_stdio() -> None:
         assert missing["errors"][0]["code"] == "ROOT_NOT_FOUND"
 
 
+async def test_plan_scaffold_write_flow(tmp_path: Path) -> None:
+    root = str(tmp_path)
+    plan_args = {
+        "pack": PACK,
+        "variables": {"base_package": "com.acme.qa", "java_version": 21},
+        "classes": [{"kind": "page", "name": "LoginPage", "spec": "login form"}],
+        "root": root,
+    }
+    async with stdio_client(_params()) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        tools = {t.name for t in (await session.list_tools()).tools}
+        assert {"plan_framework", "scaffold_framework", "write_file"} <= tools
+
+        plan = await _call(session, "plan_framework", plan_args)
+        assert plan["status"] == "ok", plan
+        assert plan["instructions"].startswith("## Role")
+        assert list(tmp_path.iterdir()) == []
+
+        first = await _call(session, "scaffold_framework", {"manifest_id": plan["manifest_id"]})
+        assert "pom.xml" in first["created"]
+        assert first["pending_classes"][0]["name"] == "LoginPage"
+
+        replan = await _call(session, "plan_framework", plan_args)
+        assert {f["state"] for f in replan["files"] if f["source"] == "scaffold"} == {"exists"}
+        second = await _call(session, "scaffold_framework", {"manifest_id": replan["manifest_id"]})
+        assert second["created"] == []
+        assert sorted(second["skipped"]) == sorted(first["created"])
+
+        escape = await _call(
+            session, "write_file", {"path": "../evil.txt", "content": "x", "root": root}
+        )
+        assert escape["errors"][0]["code"] == "OUTSIDE_ROOT"
+        exists = await _call(
+            session, "write_file", {"path": "pom.xml", "content": "x", "root": root}
+        )
+        assert exists["errors"][0]["code"] == "EXISTS"
+        target = first["pending_classes"][0]["target_path"]
+        written = await _call(
+            session, "write_file", {"path": target, "content": "class LoginPage {}", "root": root}
+        )
+        assert written == {"status": "ok", "written": target, "dry_run": False}
+    assert not (tmp_path.parent / "evil.txt").exists()
+
+
 def _rpc(msg_id: int | None, method: str, params: dict[str, object]) -> str:
     msg: dict[str, object] = {"jsonrpc": "2.0", "method": method, "params": params}
     if msg_id is not None:

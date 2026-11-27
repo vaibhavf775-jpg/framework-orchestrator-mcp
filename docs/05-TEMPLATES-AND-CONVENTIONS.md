@@ -17,7 +17,7 @@ detect:                       # used by detector.py to match an existing project
   files: [pom.xml]
   dependencies: [org.seleniumhq.selenium:selenium-java, org.testng:testng]
 variables:
-  - {name: base_package, default: com.company.automation, required: true}
+  - {name: base_package, default: com.company.automation, required: true, pattern: '[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*'}
   - {name: java_version, default: "21"}
   - {name: selenium_version, default: "4.27.0"}
   - {name: testng_version, default: "7.10.2"}
@@ -37,7 +37,12 @@ naming:
 1. Templates render **compilable** code even with every `TODO(llm)` left in place.
 2. Mark where the host LLM fills content: `// TODO(llm): <what to write>`.
 3. No business logic in templates, only structure, imports, base-class wiring and lifecycle hooks.
-4. Derived variables come from `scaffolder.py`, never from the user: `base_package_path` (dots to slashes), `name_camel`.
+4. Derived variables come from `rendering.derive_variables` / `scaffolder.py`, never from the user: `base_package_path` (dots to slashes), `name_camel`, `conventions` (contents of `conventions/<pack>.md`).
+6. `required: true` means the caller must supply the value (the default is only a suggestion). `pattern` is a full-match regex
+   checked by `plan_framework`; give every variable that ends up in a path or build file one, so values like `../x` are refused.
+7. Shared template fragments go in `partials/` (outside `scaffold/`, so they are not rendered as files) and are pulled in
+   with `{% include "partials/<file>.j2" %}`. The selenium pack renders `CLAUDE.md`, `AGENTS.md` and
+   `.github/copilot-instructions.md` from one partial.
 5. Use `StrictUndefined` in Jinja2 so a missing variable fails loudly.
 
 ### Example: `kinds/page.java.j2`

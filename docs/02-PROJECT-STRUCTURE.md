@@ -23,6 +23,7 @@ framework-orchestrator/
 │       ├── generator.py             # generate_class: skeleton + RICE-PoT instructions
 │       ├── locators.py              # add_locators: AST parse, dedupe, insert
 │       ├── writer.py                # write_file: safe, root-scoped, no-overwrite
+│       ├── errors.py                # ToolError(code, message, file) -> ErrorResult
 │       ├── validator.py             # validate: runs mvn/gradle/tsc/ruff, parses to JSON errors
 │       ├── prompt_loader.py         # Loads prompts/*.md, checks RICE-PoT sections, fills {{params}}
 │       ├── rendering.py             # Jinja2 (StrictUndefined) rendering + derived variables
@@ -43,7 +44,9 @@ framework-orchestrator/
 │       │   ├── src/main/java/{{base_package_path}}/driver/DriverFactory.java.j2
 │       │   ├── src/main/java/{{base_package_path}}/utils/ConfigReader.java.j2
 │       │   ├── src/test/resources/config.properties.j2
-│       │   └── CLAUDE.md.j2         # Conventions file dropped into the GENERATED framework ({{ conventions }} injected by scaffolder)
+│       │   ├── CLAUDE.md.j2         # Agent instructions for the GENERATED framework (also AGENTS.md.j2,
+│       │   └── .github/copilot-instructions.md.j2   #  all including partials/agent-instructions.md.j2)
+│       ├── partials/                # Shared Jinja fragments; not rendered as files
 │       └── kinds/                   # Per-class templates used by generate_class
 │           ├── page.java.j2
 │           ├── test.java.j2
@@ -65,6 +68,7 @@ framework-orchestrator/
     ├── conftest.py
     ├── fixtures/                    # Sample projects: empty/, maven_pom/, partial_framework/
     ├── unit/                        # One test file per core module
+    ├── golden/<pack>/               # Expected rendered files (e.g. pom.xml) for golden tests
     ├── test_prompts_rice_pot.py     # Fails if any prompt is missing a RICE-PoT section
     └── integration/
         └── test_mcp_server.py       # Spins up server with mcp client over stdio

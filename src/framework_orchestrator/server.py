@@ -6,8 +6,9 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 
 from framework_orchestrator import __version__
-from framework_orchestrator.config import TEMPLATES_DIR
-from framework_orchestrator.core import detector, registry
+from framework_orchestrator.config import DATA_DIRS, TEMPLATES_DIR
+from framework_orchestrator.core import detector, planner, registry, scaffolder, writer
+from framework_orchestrator.core.models import ClassRequest
 from framework_orchestrator.logging_setup import configure_logging
 
 SERVER_NAME = "framework-orchestrator"
@@ -15,6 +16,7 @@ SERVER_NAME = "framework-orchestrator"
 logger = logging.getLogger(__name__)
 
 mcp = MCPServer(name=SERVER_NAME, version=__version__)
+manifests = planner.ManifestStore()
 
 
 @mcp.tool()
@@ -61,6 +63,73 @@ def list_templates() -> dict[str, Any]:
     Next: plan_framework with the chosen pack name and its variables.
     """
     return registry.list_templates(TEMPLATES_DIR).model_dump(mode="json")
+
+
+@mcp.tool()
+def plan_framework(
+    pack: str,
+    variables: dict[str, Any],
+    classes: list[ClassRequest] | None = None,
+    root: str = ".",
+    exclude: list[str] | None = None,
+) -> dict[str, Any]:
+    """Build a file manifest for a new framework WITHOUT writing anything, for user approval.
+
+    Call when: the user wants a framework scaffolded (or extended) and you know the pack.
+    Do NOT call when: generating a single class in an existing framework (use generate_class).
+    Args: pack: pack name from list_templates. variables: pack variables, e.g.
+        {"base_package": "com.acme.qa"}; required ones must be supplied, others default.
+        classes: optional [{kind, name, spec}] to plan alongside the scaffold.
+        root: absolute path of the user's workspace folder (must exist).
+        exclude: scaffold file paths the user removed from a previous manifest; re-plan with
+        them so the new manifest (and approval) matches exactly what will be written.
+    Returns: status; manifest_id; files [{path, source ("scaffold" | "kind:<kind>"),
+        state ("new" | "exists")}]; instructions (follow them: show the table, get approval).
+        Errors: ROOT_NOT_FOUND, UNKNOWN_PACK, MISSING_VARIABLE, UNKNOWN_VARIABLE,
+        INVALID_VARIABLE, UNKNOWN_KIND, INVALID_NAME, DUPLICATE_CLASS, UNKNOWN_EXCLUDE,
+        OUTSIDE_ROOT.
+    Next: scaffold_framework, only after the user explicitly approves the manifest.
+    """
+    result = planner.plan_framework(
+        pack, variables, classes or [], root, DATA_DIRS, manifests, exclude
+    )
+    return result.model_dump(mode="json")
+
+
+@mcp.tool()
+def scaffold_framework(manifest_id: str, dry_run: bool = False) -> dict[str, Any]:
+    """Render the scaffold files (build file, base classes, config) of an approved manifest.
+
+    Call when: the user has explicitly approved the manifest returned by plan_framework.
+    Do NOT call when: the user has not approved, or asked for changes (re-run plan_framework).
+    Args: manifest_id: id from plan_framework. dry_run: report what would be written, write nothing.
+    Returns: status ("ok" | "partial"); dry_run; created [paths]; skipped [paths that already
+        existed and were left untouched]; pending_classes [{kind, name, spec, target_path}] to
+        generate next; errors; next_tool. Errors: MANIFEST_NOT_FOUND (plan again), ROOT_NOT_FOUND.
+    Next: generate_class for each pending class.
+    """
+    return scaffolder.scaffold_framework(manifest_id, DATA_DIRS, manifests, dry_run).model_dump(
+        mode="json"
+    )
+
+
+@mcp.tool()
+def write_file(
+    path: str, content: str, root: str = ".", overwrite: bool = False, dry_run: bool = False
+) -> dict[str, Any]:
+    """Safely write a file you generated into the user's workspace.
+
+    Call when: saving a class body you completed (e.g. after generate_class) or another file.
+    Do NOT call when: scaffolding a framework (use scaffold_framework) or editing a file the user
+        did not ask to change.
+    Args: path: path relative to root (absolute paths and '..' are refused). content: full file
+        text. root: absolute path of the user's workspace folder. overwrite: replace an existing
+        file; set true ONLY when the user explicitly approved replacing it. dry_run: validate only.
+    Returns: {"status": "ok", "written": path, "dry_run": bool}, or an error with code EXISTS,
+        OUTSIDE_ROOT, NOT_A_FILE, ROOT_NOT_FOUND or WRITE_FAILED.
+    Next: validate.
+    """
+    return writer.write_file(root, path, content, overwrite, dry_run).model_dump(mode="json")
 
 
 def main() -> None:
