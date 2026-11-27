@@ -62,8 +62,8 @@ in Claude Code. Resources: `conventions://{pack}` (house style) and `template://
 ## Install
 
 ```bash
-git clone https://github.com/vaibhavf775-jpg/framework-orchestrator.git
-cd framework-orchestrator
+git clone https://github.com/vaibhavf775-jpg/framework-orchestrator-mcp.git
+cd framework-orchestrator-mcp
 uv sync
 uv run framework-orchestrator   # starts the stdio server; your assistant normally launches it for you
 ```
