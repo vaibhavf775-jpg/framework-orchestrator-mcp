@@ -3,6 +3,8 @@ name = "framework-orchestrator"
 version = "0.1.0"
 description = "MCP server that scaffolds QA automation frameworks and generates classes for coding assistants."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "vaibhav775-jpg" }
 ]

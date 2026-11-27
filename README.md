@@ -174,3 +174,7 @@ Details: [docs/05-TEMPLATES-AND-CONVENTIONS.md](docs/05-TEMPLATES-AND-CONVENTION
 | [05-TEMPLATES-AND-CONVENTIONS](docs/05-TEMPLATES-AND-CONVENTIONS.md) | Template packs, variables and conventions files |
 | [06-IMPLEMENTATION-PLAN](docs/06-IMPLEMENTATION-PLAN.md) | The phased build plan (phases 0 to 6) with their prompts |
 | [07-TESTING-AND-VALIDATION](docs/07-TESTING-AND-VALIDATION.md) | Test strategy and done criteria |
+
+## License
+
+[MIT](LICENSE)
