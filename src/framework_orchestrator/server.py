@@ -1,14 +1,28 @@
 """MCP registration layer. Registers tools, prompts and resources and delegates to core/."""
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
+from mcp.server.mcpserver.prompts import Prompt
+from mcp.server.mcpserver.prompts.base import PromptArgument
 
 from framework_orchestrator import __version__
-from framework_orchestrator.config import DATA_DIRS, TEMPLATES_DIR
-from framework_orchestrator.core import detector, planner, registry, scaffolder, writer
-from framework_orchestrator.core.models import ClassRequest
+from framework_orchestrator.config import DATA_DIRS, PROMPTS_DIR, TEMPLATES_DIR
+from framework_orchestrator.core import (
+    detector,
+    generator,
+    planner,
+    prompt_loader,
+    registry,
+    resources,
+    scaffolder,
+    writer,
+)
+from framework_orchestrator.core.errors import ToolError
+from framework_orchestrator.core.models import ClassRequest, PromptSpec
 from framework_orchestrator.logging_setup import configure_logging
 
 SERVER_NAME = "framework-orchestrator"
@@ -130,6 +144,94 @@ def write_file(
     Next: validate.
     """
     return writer.write_file(root, path, content, overwrite, dry_run).model_dump(mode="json")
+
+
+@mcp.tool()
+def generate_class(kind: str, name: str, spec: str = "", root: str = ".") -> dict[str, Any]:
+    """Return a class skeleton plus instructions for you to complete it. Writes nothing.
+
+    Call when: adding one class (page, test, util, api_client...) to a project whose stack
+        detect_project matched, including each pending_class after scaffold_framework.
+    Do NOT call when: the project has no framework yet (plan_framework first), or to change
+        only locators in an existing page (use add_locators).
+    Args: kind: class kind supported by the pack (see list_templates). name: PascalCase class
+        name, e.g. LoginPage. spec: the user's description of elements, actions and behaviour.
+        root: absolute path of the user's workspace folder.
+    Returns: status; pack; target_path (root-relative); exists (true: the class already exists,
+        extend it instead of recreating it); skeleton (compilable code with TODO(llm) markers);
+        related_classes [{name, kind, path, public_methods (signatures you may call)}];
+        instructions (follow them); next_tool ("write_file"). Errors: ROOT_NOT_FOUND,
+        INVALID_BUILD_FILE, NO_MATCHED_PACK, UNKNOWN_PACK, UNKNOWN_KIND, INVALID_NAME,
+        MISSING_VARIABLE, INVALID_VARIABLE, OUTSIDE_ROOT, TEMPLATE_ERROR, PROMPT_ERROR.
+    Next: write_file with the completed class.
+    """
+    return generator.generate_class(kind, name, spec, root, DATA_DIRS).model_dump(mode="json")
+
+
+def _resource_error(exc: ToolError) -> ResourceError:
+    message = f"{exc.code}: {exc.message}"
+    if exc.code in {"UNKNOWN_PACK", "UNKNOWN_KIND"}:
+        return ResourceNotFoundError(message)
+    return ResourceError(message)
+
+
+@mcp.resource(
+    "conventions://{pack}",
+    name="conventions",
+    description="House style (structure, naming, locators, assertions) for a template pack.",
+    mime_type="text/markdown",
+)
+def conventions(pack: str) -> str:
+    """Contents of conventions/<pack>.md."""
+    try:
+        return resources.read_conventions(DATA_DIRS, pack)
+    except ToolError as exc:
+        raise _resource_error(exc) from exc
+
+
+@mcp.resource(
+    "template://{pack}/{kind}",
+    name="kind-template",
+    description="Raw Jinja2 template a pack uses for one class kind, for reference.",
+    mime_type="text/plain",
+)
+def kind_template(pack: str, kind: str) -> str:
+    """Raw Jinja source of the pack's template for `kind`."""
+    try:
+        return resources.read_kind_template(DATA_DIRS, pack, kind)
+    except ToolError as exc:
+        raise _resource_error(exc) from exc
+
+
+def _prompt_renderer(spec: PromptSpec) -> Callable[..., str]:
+    def render(**arguments: str) -> str:
+        return prompt_loader.render_spec(spec, arguments)
+
+    return render
+
+
+def _register_prompts() -> None:
+    """Register every valid prompts/*.md file as an MCP prompt (slash command)."""
+    specs, errors = prompt_loader.list_prompts(PROMPTS_DIR)
+    for error in errors:
+        logger.warning("Skipping invalid prompt %s: %s", error.file, error.message)
+    for spec in specs:
+        arguments = [
+            PromptArgument(name=a.name, description=a.description, required=a.required)
+            for a in spec.arguments
+        ]
+        prompt = Prompt(
+            name=spec.name,
+            title=None,
+            description=spec.description,
+            arguments=arguments,
+            fn=_prompt_renderer(spec),
+            context_kwarg=None,
+        )
+        mcp.add_prompt(prompt)
+
+
+_register_prompts()
 
 
 def main() -> None:

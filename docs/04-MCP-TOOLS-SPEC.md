@@ -100,13 +100,22 @@ Error codes: `ROOT_NOT_FOUND`, `UNKNOWN_PACK`, `MISSING_VARIABLE`, `UNKNOWN_VARI
 
 **Returns**
 ```json
-{"status":"ok","target_path":"...","exists":false,
+{"status":"ok","pack":"selenium-java-testng-pom","target_path":"src/main/java/.../pages/LoginPage.java","exists":false,
  "skeleton":"<class with // TODO(llm): markers>",
- "related_classes":[{"name":"BasePage","path":"...","public_methods":["click","type"]}],
+ "related_classes":[{"name":"BasePage","kind":"base","path":"...","public_methods":["void click(By locator)","void type(By locator, String text)"]}],
  "instructions":"<RICE-PoT from prompts/_internal/complete-class.md>",
  "next_tool":"write_file"}
 ```
-If `exists: true`, `instructions` tell the host to extend the class instead of recreating it.
+- The pack and `base_package` come from `detect_project` on `root`; other pack variables use their defaults.
+- `exists` is true when the pack's target file exists, or a class with the same name exists elsewhere in the
+  project (then `target_path` is that file). `instructions` then come from `prompts/_internal/extend-class.md`
+  and tell the host to extend the class (keeping existing signatures) and get confirmation before `overwrite=true`.
+- `related_classes`: the skeleton's superclass (its public **and protected** methods) plus, for `page`/`test`/`step`
+  kinds, existing page classes (public methods), at most 25. Methods are Java-style signatures.
+- The class doc comment is the first line of `spec` (sanitised so it cannot break the comment).
+- Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE`, `NO_MATCHED_PACK` (no pack matches the project: scaffold
+  first), `UNKNOWN_PACK`, `UNKNOWN_KIND`, `INVALID_NAME`, `MISSING_VARIABLE`, `INVALID_VARIABLE`, `OUTSIDE_ROOT`,
+  `TEMPLATE_ERROR`, `PROMPT_ERROR`.
 
 ### 6. `write_file`
 **Purpose:** Safely write host-generated content.
@@ -147,7 +156,9 @@ Timeout: 300 s. Output is parsed, never returned raw (raw output is capped at 2 
 ---
 
 ## Prompts (slash commands)
-Loaded from `prompts/*.md`. Every file is RICE-PoT (see `03-RICE-POT-STANDARD.md`).
+Loaded from `prompts/*.md` at server start. Every file is RICE-PoT (see `03-RICE-POT-STANDARD.md`); an invalid
+file is skipped and logged to stderr. Arguments come from the front matter; omitted optional ones render as `N/A`.
+Files in `prompts/_internal/` are tool `instructions`, not slash commands.
 
 | Name | Args | Purpose |
 |---|---|---|
@@ -161,6 +172,9 @@ Loaded from `prompts/*.md`. Every file is RICE-PoT (see `03-RICE-POT-STANDARD.md
 |---|---|
 | `conventions://{pack}` | `conventions/{pack}.md`, the house style for that stack |
 | `template://{pack}/{kind}` | Raw Jinja template, for reference |
+
+Both are resource templates (`resources/templates/list`). Reading an unknown pack or kind fails with
+JSON-RPC `-32602` and a message starting with `UNKNOWN_PACK:` / `UNKNOWN_KIND:`.
 
 ## Tool docstring format (required)
 ```

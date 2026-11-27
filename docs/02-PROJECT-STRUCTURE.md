@@ -26,6 +26,7 @@ framework-orchestrator/
 │       ├── errors.py                # ToolError(code, message, file) -> ErrorResult
 │       ├── validator.py             # validate: runs mvn/gradle/tsc/ruff, parses to JSON errors
 │       ├── prompt_loader.py         # Loads prompts/*.md, checks RICE-PoT sections, fills {{params}}
+│       ├── resources.py             # Resource readers: conventions://{pack}, template://{pack}/{kind}
 │       ├── rendering.py             # Jinja2 (StrictUndefined) rendering + derived variables
 │       ├── build_files.py           # Reads pom.xml (lxml) / package.json (json) into BuildInfo
 │       └── parsers/
@@ -57,7 +58,11 @@ framework-orchestrator/
 │   ├── new-framework.md
 │   ├── new-page-class.md
 │   ├── add-locators.md
-│   └── jira-to-tests.md
+│   ├── jira-to-tests.md
+│   └── _internal/                   # RICE-PoT `instructions` returned by tools (not slash commands)
+│       ├── present-manifest.md      #   plan_framework
+│       ├── complete-class.md        #   generate_class, new class
+│       └── extend-class.md          #   generate_class, class already exists
 │
 ├── conventions/                     # MCP resources: conventions://{pack}
 │   └── selenium-java-testng-pom.md

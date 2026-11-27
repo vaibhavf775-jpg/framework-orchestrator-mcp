@@ -102,6 +102,53 @@ async def test_plan_scaffold_write_flow(tmp_path: Path) -> None:
     assert not (tmp_path.parent / "evil.txt").exists()
 
 
+async def test_generate_class_prompts_and_resources(tmp_path: Path) -> None:
+    root = str(tmp_path)
+    plan_args = {"pack": PACK, "variables": {"base_package": "com.acme.qa"}, "root": root}
+    async with stdio_client(_params()) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        plan = await _call(session, "plan_framework", plan_args)
+        await _call(session, "scaffold_framework", {"manifest_id": plan["manifest_id"]})
+        before = sorted(p.as_posix() for p in tmp_path.rglob("*"))
+
+        gen_args = {"kind": "page", "name": "LoginPage", "spec": "login form", "root": root}
+        generated = await _call(session, "generate_class", gen_args)
+        assert generated["status"] == "ok", generated
+        assert generated["exists"] is False
+        assert "TODO(llm)" in generated["skeleton"]
+        assert generated["instructions"].startswith("## Role")
+        assert generated["next_tool"] == "write_file"
+        assert sorted(p.as_posix() for p in tmp_path.rglob("*")) == before
+
+        prompts = {p.name: p for p in (await session.list_prompts()).prompts}
+        assert set(prompts) == {"new-framework", "new-page-class", "add-locators", "jira-to-tests"}
+        page_args = {a.name: a.required for a in prompts["new-page-class"].arguments or []}
+        assert page_args == {"page_name": True, "description": True, "html_snippet": False}
+        got = await session.get_prompt(
+            "new-page-class", {"page_name": "LoginPage", "description": "login form"}
+        )
+        content = got.messages[0].content
+        assert isinstance(content, types.TextContent)
+        assert content.text.startswith("## Role")
+        assert 'name="LoginPage"' in content.text and "HTML: N/A" in content.text
+
+        templates = (await session.list_resource_templates()).resource_templates
+        assert {t.uri_template for t in templates} == {
+            "conventions://{pack}",
+            "template://{pack}/{kind}",
+        }
+        conv = await session.read_resource(f"conventions://{PACK}")
+        conv_text = conv.contents[0]
+        assert isinstance(conv_text, types.TextResourceContents)
+        assert conv_text.text.startswith("# Conventions")
+        tpl = await session.read_resource(f"template://{PACK}/page")
+        tpl_text = tpl.contents[0]
+        assert isinstance(tpl_text, types.TextResourceContents)
+        assert "TODO(llm)" in tpl_text.text
+        with pytest.raises(Exception, match="UNKNOWN_PACK"):
+            await session.read_resource("conventions://nope")
+
+
 def _rpc(msg_id: int | None, method: str, params: dict[str, object]) -> str:
     msg: dict[str, object] = {"jsonrpc": "2.0", "method": method, "params": params}
     if msg_id is not None:

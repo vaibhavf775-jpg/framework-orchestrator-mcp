@@ -5,6 +5,7 @@ import pytest
 from framework_orchestrator.core.parsers.java_parser import (
     JavaParseError,
     guess_kind,
+    method_signatures,
     parse_java_file,
     parse_java_source,
 )
@@ -69,3 +70,42 @@ def test_parse_file_uses_root_relative_posix_path(tmp_path: Path) -> None:
     f.write_text("public class Foo {}", encoding="utf-8")
     [info] = parse_java_file(f, tmp_path)
     assert info.path == "src/main/java/Foo.java"
+
+
+SIG_SOURCE = """
+package a;
+import java.util.List;
+public abstract class BasePage {
+    protected BasePage(Object d) {}
+    protected void click(By locator) {}
+    public String getTitle() { return ""; }
+    public List<String> rows(int max, String... cols) { return null; }
+    public java.util.Map<String, Integer>[] grid() { return null; }
+    private void hidden() {}
+    void packagePrivate() {}
+}
+"""
+
+
+def test_method_signatures_public_only() -> None:
+    sigs = method_signatures(SIG_SOURCE, "BasePage")
+    assert sigs == [
+        "String getTitle()",
+        "List<String> rows(int max, String... cols)",
+        "java.util.Map<String, Integer>[] grid()",
+    ]
+
+
+def test_method_signatures_with_protected() -> None:
+    sigs = method_signatures(SIG_SOURCE, "BasePage", include_protected=True)
+    assert sigs[0] == "void click(By locator)"
+    assert len(sigs) == 4
+
+
+def test_method_signatures_unknown_class() -> None:
+    assert method_signatures(SIG_SOURCE, "Nope") == []
+
+
+def test_method_signatures_bad_source() -> None:
+    with pytest.raises(JavaParseError):
+        method_signatures("class {", "X")

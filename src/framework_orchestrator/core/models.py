@@ -201,3 +201,47 @@ class WriteResult(BaseModel):
     status: Literal["ok"] = "ok"
     written: str
     dry_run: bool = False
+
+
+# ---- Class generation ----
+
+
+class RelatedClass(BaseModel):
+    """An existing class the new class should reuse. `public_methods` are Java signatures the
+    new class may call: public methods, plus protected ones when it is the superclass."""
+
+    name: str
+    kind: ClassKind
+    path: str
+    public_methods: list[str]
+
+
+class GenerateResult(BaseModel):
+    status: Literal["ok"] = "ok"
+    pack: str
+    target_path: str
+    exists: bool
+    skeleton: str
+    related_classes: list[RelatedClass]
+    instructions: str
+    next_tool: str = "write_file"
+
+
+# ---- Prompts ----
+
+
+class PromptArgumentSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str | None = None
+    required: bool = False
+
+
+class PromptSpec(BaseModel):
+    """A parsed `prompts/**/*.md` file: front matter plus the RICE-PoT body."""
+
+    name: str
+    description: str
+    arguments: list[PromptArgumentSpec] = Field(default_factory=list)
+    body: str

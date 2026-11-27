@@ -21,7 +21,10 @@ files in `prompts/`, and the prompts you paste into Claude while vibe coding.
 5. Parameters list hard constraints as `MUST` / `MUST NOT`.
 6. Output describes something verifiable (file paths, JSON keys, sections), never just "good code".
 7. Keep examples short. Prefer pointing to a resource (`conventions://...`) over pasting large code.
-8. `tests/test_prompts_rice_pot.py` enforces rules 1, 2 and 4 on every file in `prompts/`.
+8. `tests/test_prompts_rice_pot.py` enforces rules 1, 2 and 4 on every file in `prompts/` (plus numbered
+   Instructions and `MUST` rules in Parameters). `prompt_loader` also refuses at load time any prompt with
+   missing, extra, reordered or empty sections, or a `{{var}}` not declared under `arguments`.
+9. Optional arguments the caller leaves out of a slash command are filled with `N/A`.
 
 ## Fillable template
 
@@ -69,7 +72,7 @@ Output: {{short sample output, or "Follow the structure in conventions://{{pack}
 ```
 
 ## Tool-returned instructions
-When a tool returns `instructions`, build them with `prompt_loader.render(name, **params)` from a
+When a tool returns `instructions`, build them with `prompt_loader.render_internal(prompts_dir, name, **params)` from a
 `prompts/_internal/*.md` file in the same RICE-PoT format. Don't build them as inline f-strings.
 That keeps every steering prompt reviewable and testable.
 
