@@ -22,3 +22,4 @@ naming:
   test_suffix: Test
   locator_field: camelCase
   locator_style: playwright_locator
+locator_priority: [role, label, testid, placeholder, text, id, name, css, xpath]

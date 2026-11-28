@@ -14,7 +14,9 @@ from framework_orchestrator.core.prompt_loader import (
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 ALL_PROMPTS = sorted(PROMPTS.rglob("*.md"))
-EXPECTED_PUBLIC = {"new-framework", "new-page-class", "add-locators", "jira-to-tests"}
+EXPECTED_PUBLIC = {
+    "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page"
+}
 
 
 def _ids(paths: list[Path]) -> list[str]:
@@ -73,7 +75,13 @@ def test_lint_rejects_broken_prompts(body: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "rel", ["_internal/complete-class.md", "_internal/extend-class.md", "new-framework.md"]
+    "rel",
+    [
+        "_internal/complete-class.md",
+        "_internal/extend-class.md",
+        "_internal/apply-recording.md",
+        "new-framework.md",
+    ],
 )
 def test_validate_loop_is_bounded(rel: str) -> None:
     instructions = _section(load_prompt(PROMPTS / rel).body, "Instructions")

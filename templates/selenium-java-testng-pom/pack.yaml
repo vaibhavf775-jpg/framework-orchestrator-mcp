@@ -24,3 +24,4 @@ naming:
   test_suffix: Test
   locator_field: camelCase
   locator_style: by_field
+locator_priority: [id, testid, name, css, xpath]

@@ -31,7 +31,10 @@ naming:
   test_suffix: Test
   locator_field: camelCase     # loginButton
   locator_style: by_field      # private final By loginButton = By.id("...")
+locator_priority: [id, testid, name, css, xpath]   # recorder ranking, best first (optional)
 ```
+`locator_priority` lists `add_locators` strategies in the order the recorder (`stop_recording`) prefers them; it
+should match the priority written in `conventions/<pack>.md`. If it is omitted, the language editor's strategy order is used.
 
 ### Template rules
 1. Templates render **compilable** code even with every `TODO(llm)` left in place.
@@ -80,7 +83,7 @@ public class {{ name }} extends BasePage {
 - Keep it under about 150 lines. Use rules and short examples, not tutorials.
 
 ## Adding a new stack (checklist)
-- [ ] `templates/<pack>/pack.yaml` with `detect`, `variables`, `kinds`, `naming`
+- [ ] `templates/<pack>/pack.yaml` with `detect`, `variables`, `kinds`, `naming`, `locator_priority`
 - [ ] `scaffold/` templates (build file, base classes, config, conventions file)
 - [ ] `kinds/` templates for each kind
 - [ ] `conventions/<pack>.md`

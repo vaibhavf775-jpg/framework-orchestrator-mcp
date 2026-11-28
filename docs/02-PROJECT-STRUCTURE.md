@@ -12,10 +12,13 @@ framework-orchestrator/
 ├── src/framework_orchestrator/
 │   ├── __init__.py
 │   ├── server.py                    # MCPServer (mcp 2.x): registers tools/prompts/resources ONLY
+│   ├── server_prompts.py            # Registers prompts/*.md as MCP prompts
+│   ├── server_recorder.py           # Registers start_recording / stop_recording (Phase 7)
 │   ├── config.py                    # Paths to templates/, prompts/, conventions/
 │   ├── logging_setup.py             # stderr-only logging
 │   └── core/
-│       ├── models/                  # Pydantic models for all tool inputs/outputs (import from core.models)
+│       ├── models/                  # Pydantic models for all tool inputs/outputs (import from core.models;
+│       │                            #   recorder models from core.models.recorder)
 │       │   ├── __init__.py          #   packs, detection, planning, generation, validation
 │       │   ├── errors.py            #   ErrorDetail / ErrorResult
 │       │   └── locators.py          #   add_locators request/result
@@ -36,6 +39,13 @@ framework-orchestrator/
 │       ├── resources.py             # Resource readers: conventions://{pack}, template://{pack}/{kind}
 │       ├── rendering.py             # Jinja2 (StrictUndefined) rendering + derived variables
 │       ├── build_files.py           # Reads pom.xml (lxml) / package.json (json) into BuildInfo
+│       ├── recorder/                # Browser recorder (Phase 7; Playwright is the optional `recorder` extra)
+│       │   ├── session.py           #   RecorderSession (browser on its own thread), SessionStore, BrowserDriver
+│       │   ├── playwright_driver.py #   BrowserDriver on Playwright's sync API (lazy import)
+│       │   ├── inject.js            #   Page script: trusted actions + live-checked locator candidates
+│       │   ├── elements.py          #   Locator names, element types, ranking by pack locator_priority
+│       │   ├── pages.py             #   Events -> pages, deduplicated elements, ordered steps
+│       │   └── service.py           #   start_recording / stop_recording
 │       └── parsers/
 │           ├── common.py            # SourceParseError + class-kind guessing shared by languages
 │           ├── sources.py           # Language registry: parser per language / file suffix
@@ -76,10 +86,12 @@ framework-orchestrator/
 │   ├── new-page-class.md
 │   ├── add-locators.md
 │   ├── jira-to-tests.md
+│   ├── record-page.md
 │   └── _internal/                   # RICE-PoT `instructions` returned by tools (not slash commands)
 │       ├── present-manifest.md      #   plan_framework
 │       ├── complete-class.md        #   generate_class, new class
-│       └── extend-class.md          #   generate_class, class already exists
+│       ├── extend-class.md          #   generate_class, class already exists
+│       └── apply-recording.md       #   stop_recording
 │
 ├── conventions/                     # MCP resources: conventions://{pack}
 │   ├── selenium-java-testng-pom.md
@@ -94,11 +106,12 @@ framework-orchestrator/
     ├── golden/<pack>/               # Expected rendered files (e.g. pom.xml) for golden tests
     ├── test_prompts_rice_pot.py     # Fails if any prompt is missing a RICE-PoT section
     └── integration/
-        └── test_mcp_server.py       # Spins up server with mcp client over stdio
+        ├── test_mcp_server.py       # Spins up server with mcp client over stdio
+        └── test_recorder_browser.py # Real headless Chromium + inject.js (skipped without Playwright)
 ```
 
 ## Module ownership rules
-- `server.py` imports from `core/` only. `core/` never imports from `server.py` or `mcp`.
+- `server.py` (and `server_*.py`) import from `core/` only. `core/` never imports from `server.py` or `mcp`.
 - `core/models.py` is the single source of truth for schemas, and must stay in sync with `docs/04-MCP-TOOLS-SPEC.md`.
 - Parsers return plain Pydantic models (`ClassInfo`, `LocatorInfo`), never raw AST objects.
 - Template packs are data, not code. Adding a pack must not require Python changes.

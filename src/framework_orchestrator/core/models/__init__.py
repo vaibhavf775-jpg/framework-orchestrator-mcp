@@ -71,6 +71,7 @@ class PackInfo(BaseModel):
     variables: list[PackVariable] = Field(default_factory=list)
     kinds: dict[str, PackKind] = Field(default_factory=dict)
     naming: dict[str, str] = Field(default_factory=dict)
+    locator_priority: list[str] = Field(default_factory=list)  # recorder ranking, best first
 
     def variable(self, name: str) -> PackVariable | None:
         return next((v for v in self.variables if v.name == name), None)

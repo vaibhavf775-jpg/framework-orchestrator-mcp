@@ -36,6 +36,8 @@ New stacks are added as data (a template pack plus a conventions file), not code
 | `write_file` | Writes a file inside the workspace; refuses `..`, absolute paths and existing files unless `overwrite=true` | Yes |
 | `add_locators` | Adds only new, unique locators to a page class (AST-based dedupe, so `testid x` = `[data-testid="x"]` = `getByTestId('x')`) and keeps the class's style | Yes |
 | `validate` | Runs `mvn` / `gradle` / `tsc` / `compileall` / `ruff` and returns structured errors (`file`, `line`, `message`, `code`) | No |
+| `start_recording` | Opens a Chromium window at a URL and records your clicks, typing, selections and checkbox changes (passwords masked in the page) | No |
+| `stop_recording` | Closes it and returns pages, deduplicated elements with locators ranked for your pack (each checked for uniqueness on the live page), ordered steps and instructions | No |
 | `ping` | Health check | No |
 
 Every write tool supports `dry_run`. Errors come back as `{"status": "error", "errors": [{file, line, message, code}]}`,
@@ -49,6 +51,7 @@ never as stack traces. Full contracts: [docs/04-MCP-TOOLS-SPEC.md](docs/04-MCP-T
 | `new-page-class` | page_name, description, html_snippet? | one page class plus its locators |
 | `add-locators` | page_class_path, html_snippet | pick locators from HTML and add only new ones |
 | `jira-to-tests` | jira_text | turn ticket text into tests and page classes |
+| `record-page` | url | record a flow in the browser, then create or extend page classes with locators and action methods |
 
 They appear as `/mcp.framework-orchestrator.<name>` in VS Code Copilot and `/mcp__framework-orchestrator__<name>`
 in Claude Code. Resources: `conventions://{pack}` (house style) and `template://{pack}/{kind}` (raw templates).
@@ -58,6 +61,8 @@ in Claude Code. Resources: `conventions://{pack}` (house style) and `template://
 - Python 3.11+ and [uv](https://docs.astral.sh/uv/)
 - To compile generated projects with `validate`: JDK + Maven for the Java pack; Node.js + npm for the Playwright
   pack (run `npm install` in the generated project first)
+- To record flows with `start_recording`: Playwright's Chromium, installed once with `uv run playwright install chromium`
+  (Playwright itself is the optional `recorder` extra and is included by a plain `uv sync` of this repo)
 
 ## Install
 
@@ -111,6 +116,8 @@ call `ping`. On Windows use a path like `C:/Users/you/framework-orchestrator`.
 - *"Scaffold a Playwright TypeScript framework named acme-e2e for https://qa.acme.com."*
 - *"Add locators for this HTML to pages/CheckoutPage.ts: `<button data-testid="pay">Pay now</button>` ..."*
 - `/mcp__framework-orchestrator__new-page-class` with a page name, a description and an HTML snippet
+- *"Record the checkout flow on https://qa.acme.com/cart and build the page classes from it."* → a browser opens;
+  do the flow, reply "done", confirm the class names
 
 The assistant always shows the planned file list and waits for your approval before anything is written. Re-running
 a scaffold skips every file that already exists.
@@ -123,6 +130,9 @@ a scaffold skips every file that already exists.
 - **Approval first.** `plan_framework` writes nothing; `scaffold_framework` only writes the manifest you approved.
 - **Minimal edits.** `add_locators` inserts lines and never reformats existing ones; line endings are preserved.
 - **No network or LLM calls** from the server. `validate` runs your local toolchain with a 300 s timeout and no shell.
+  The only exception is `start_recording`, which opens the URL you give it in a visible local browser.
+- **Recording stays local and redacted.** Password and one-time-code values are masked inside the page; recorded
+  values become method parameters, never hard-coded strings. Recordings stop themselves after 15 minutes.
 
 ## Development
 
@@ -143,9 +153,10 @@ source code, functions under 40 lines and modules under 300.
 
 ```
 src/framework_orchestrator/
-  server.py            MCP registration only (tools, prompts, resources)
+  server.py            MCP registration only (tools, prompts, resources); server_*.py split out prompts and recorder
   core/                detector, planner, scaffolder, generator, locators, writer, validator, ...
   core/parsers/        javalang (Java), tree-sitter (TypeScript), build-output parsers
+  core/recorder/       browser recorder: session thread, Playwright driver, inject.js, ranking and grouping
 templates/<pack>/      pack.yaml + scaffold/ + kinds/ Jinja2 templates (StrictUndefined)
 conventions/<pack>.md  house style, served as conventions://<pack> and copied into generated projects
 prompts/               RICE-PoT slash commands; prompts/_internal/ holds tool instructions

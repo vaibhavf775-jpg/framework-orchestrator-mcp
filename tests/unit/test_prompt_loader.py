@@ -94,7 +94,9 @@ def test_list_prompts_returns_public_only(repo_root: Path) -> None:
     specs, errors = list_prompts(repo_root / "prompts")
     assert errors == []
     names = {s.name for s in specs}
-    assert names == {"new-framework", "new-page-class", "add-locators", "jira-to-tests"}
+    assert names == {
+        "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page"
+    }
 
 
 def test_list_prompts_reports_invalid_files(tmp_path: Path) -> None:

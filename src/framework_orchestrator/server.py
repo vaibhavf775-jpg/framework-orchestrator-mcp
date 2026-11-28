@@ -1,21 +1,17 @@
 """MCP registration layer. Registers tools, prompts and resources and delegates to core/."""
 
 import logging
-from collections.abc import Callable
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
-from mcp.server.mcpserver.prompts import Prompt
-from mcp.server.mcpserver.prompts.base import PromptArgument
 
-from framework_orchestrator import __version__
-from framework_orchestrator.config import DATA_DIRS, PROMPTS_DIR, TEMPLATES_DIR
+from framework_orchestrator import __version__, server_recorder
+from framework_orchestrator.config import DATA_DIRS, TEMPLATES_DIR
 from framework_orchestrator.core import (
     detector,
     generator,
     planner,
-    prompt_loader,
     registry,
     resources,
     scaffolder,
@@ -24,8 +20,9 @@ from framework_orchestrator.core import (
 )
 from framework_orchestrator.core import locators as locator_agent
 from framework_orchestrator.core.errors import ToolError
-from framework_orchestrator.core.models import ClassRequest, LocatorRequest, PromptSpec
+from framework_orchestrator.core.models import ClassRequest, LocatorRequest
 from framework_orchestrator.logging_setup import configure_logging
+from framework_orchestrator.server_prompts import register_prompts
 
 SERVER_NAME = "framework-orchestrator"
 
@@ -257,35 +254,8 @@ def kind_template(pack: str, kind: str) -> str:
         raise _resource_error(exc) from exc
 
 
-def _prompt_renderer(spec: PromptSpec) -> Callable[..., str]:
-    def render(**arguments: str) -> str:
-        return prompt_loader.render_spec(spec, arguments)
-
-    return render
-
-
-def _register_prompts() -> None:
-    """Register every valid prompts/*.md file as an MCP prompt (slash command)."""
-    specs, errors = prompt_loader.list_prompts(PROMPTS_DIR)
-    for error in errors:
-        logger.warning("Skipping invalid prompt %s: %s", error.file, error.message)
-    for spec in specs:
-        arguments = [
-            PromptArgument(name=a.name, description=a.description, required=a.required)
-            for a in spec.arguments
-        ]
-        prompt = Prompt(
-            name=spec.name,
-            title=None,
-            description=spec.description,
-            arguments=arguments,
-            fn=_prompt_renderer(spec),
-            context_kwarg=None,
-        )
-        mcp.add_prompt(prompt)
-
-
-_register_prompts()
+register_prompts(mcp)
+server_recorder.register(mcp)
 
 
 def main() -> None:
