@@ -38,7 +38,7 @@ def start_recording(url: str, store: SessionStore) -> StartRecordingResult | Err
     )
 
 
-def _pack_view(root: str | Path, dirs: DataDirs) -> tuple[str, PackView] | ErrorResult:
+def pack_view(root: str | Path, dirs: DataDirs) -> tuple[str, PackView] | ErrorResult:
     detected = detect_project(root, dirs.templates)
     if isinstance(detected, ErrorResult):
         return detected
@@ -76,7 +76,7 @@ def stop_recording(
         store.get(session_id)
     except ToolError as exc:
         return exc.to_result()
-    context = _pack_view(root, dirs)
+    context = pack_view(root, dirs)
     if isinstance(context, ErrorResult):
         return context
     pack, view = context

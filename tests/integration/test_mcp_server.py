@@ -122,7 +122,8 @@ async def test_generate_class_prompts_and_resources(tmp_path: Path) -> None:
 
         prompts = {p.name: p for p in (await session.list_prompts()).prompts}
         assert set(prompts) == {
-            "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page"
+            "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page",
+        "record-tests",
         }
         page_args = {a.name: a.required for a in prompts["new-page-class"].arguments or []}
         assert page_args == {"page_name": True, "description": True, "html_snippet": False}
@@ -234,8 +235,10 @@ async def test_recorder_tools_registered() -> None:
     async with stdio_client(_params()) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
         tools = {t.name for t in (await session.list_tools()).tools}
-        assert {"start_recording", "stop_recording"} <= tools
+        assert {"start_recording", "stop_recording", "design_tests"} <= tools
         bad = await _call(session, "start_recording", {"url": "file:///etc/passwd"})
         assert bad["errors"][0]["code"] == "INVALID_URL"
         missing = await _call(session, "stop_recording", {"session_id": "nope"})
         assert missing["errors"][0]["code"] == "UNKNOWN_SESSION"
+        design = await _call(session, "design_tests", {"session_id": "nope", "flow_name": "Login"})
+        assert design["errors"][0]["code"] == "UNKNOWN_SESSION"

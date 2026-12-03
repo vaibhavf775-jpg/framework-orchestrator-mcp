@@ -13,6 +13,7 @@ from framework_orchestrator.core.models.recorder import EndReason
 
 MAX_EVENTS = 2000
 MAX_SESSIONS = 3
+MAX_KEPT = 10  # finished recordings kept for design_tests
 SESSION_MINUTES = 15
 _PUMP_MS = 200
 _READY_SECONDS = 90.0
@@ -110,6 +111,7 @@ class SessionStore:
         self._factory = factory
         self._max_seconds = max_seconds
         self._sessions: dict[str, RecorderSession] = {}
+        self._kept: dict[str, list[object]] = {}
         self._lock = threading.Lock()
 
     def start(self, url: str) -> RecorderSession:
@@ -134,11 +136,29 @@ class SessionStore:
         return session
 
     def finish(self, session_id: str) -> tuple[list[object], int, EndReason]:
-        """Stop the session and forget it."""
-        events = self.get(session_id).stop()
+        """Stop the session, keeping its events for `recorded` (the last MAX_KEPT recordings)."""
+        result = self.get(session_id).stop()
         with self._lock:
             self._sessions.pop(session_id, None)
-        return events
+            self._kept[session_id] = result[0]
+            while len(self._kept) > MAX_KEPT:
+                self._kept.pop(next(iter(self._kept)))
+        return result
+
+    def recorded(self, session_id: str) -> list[object]:
+        """Events of a finished recording."""
+        with self._lock:
+            events = self._kept.get(session_id)
+            is_open = session_id in self._sessions
+        if events is not None:
+            return list(events)
+        if is_open:
+            raise ToolError("RECORDING_OPEN", "Call stop_recording before design_tests")
+        raise ToolError(
+            "UNKNOWN_SESSION",
+            f"No recording with session_id {session_id!r}; recordings are lost when the server "
+            "restarts. Record again, or use saved test cases with generate_class.",
+        )
 
     def stop_all(self) -> None:
         with self._lock:

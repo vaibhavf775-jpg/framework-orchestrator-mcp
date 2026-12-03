@@ -97,3 +97,46 @@ class StopRecordingResult(BaseModel):
     dropped_events: int  # malformed or over the event cap
     instructions: str
     next_tool: str
+
+
+# ---- design_tests ----
+
+DesignStage = Literal["cases", "scripts"]
+
+
+class FlowStep(BaseModel):
+    order: int
+    page_class: str  # suggested class; the host substitutes a name the user confirmed
+    action: RecordedAction
+    element: str
+    key: str | None = None  # key for `press`
+    data: str | None = None  # TestDatum.name for `fill` / `select`
+
+
+class TestDatum(BaseModel):
+    """A typed or selected value. Secrets never carry a value."""
+
+    name: str
+    recorded_value: str | None
+    secret: bool
+
+
+class DesignTarget(BaseModel):
+    kind: str  # test_cases / feature_doc (documents), or a pack kind: feature, step, test
+    name: str
+    path: str
+    exists: bool
+
+
+class DesignTestsResult(BaseModel):
+    status: Literal["ok"] = "ok"
+    session_id: str
+    stage: DesignStage
+    pack: str
+    pattern: str
+    flow: list[FlowStep]
+    test_data: list[TestDatum]
+    missing_pages: list[str]  # recorded pages with no page class yet
+    targets: list[DesignTarget]
+    instructions: str
+    next_tool: str

@@ -15,7 +15,8 @@ from framework_orchestrator.core.prompt_loader import (
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 ALL_PROMPTS = sorted(PROMPTS.rglob("*.md"))
 EXPECTED_PUBLIC = {
-    "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page"
+    "new-framework", "new-page-class", "add-locators", "jira-to-tests", "record-page",
+        "record-tests",
 }
 
 
@@ -80,6 +81,7 @@ def test_lint_rejects_broken_prompts(body: str) -> None:
         "_internal/complete-class.md",
         "_internal/extend-class.md",
         "_internal/apply-recording.md",
+        "_internal/design-test-scripts.md",
         "new-framework.md",
     ],
 )
