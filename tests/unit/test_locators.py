@@ -255,8 +255,8 @@ def test_unparseable_and_non_java_files(tmp_path: Path) -> None:
     _page(tmp_path, "public class {")
     bad = add_locators(PAGE, [], tmp_path)
     assert isinstance(bad, ErrorResult) and bad.errors[0].code == "PARSE_ERROR"
-    (tmp_path / "page.py").write_text("x", encoding="utf-8")
-    ts = add_locators("page.py", [], tmp_path)
+    (tmp_path / "page.rb").write_text("x", encoding="utf-8")
+    ts = add_locators("page.rb", [], tmp_path)
     assert isinstance(ts, ErrorResult) and ts.errors[0].code == "UNSUPPORTED_FILE"
 
 

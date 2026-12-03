@@ -1,0 +1,13 @@
+package {{ base_package }}.context;
+
+import {{ base_package }}.driver.DriverFactory;
+import org.openqa.selenium.WebDriver;
+
+/** Shared by the step classes of one scenario; PicoContainer creates it and injects it. */
+public class TestContext {
+
+    /** Returns this scenario's driver. */
+    public WebDriver getDriver() {
+        return DriverFactory.getDriver();
+    }
+}

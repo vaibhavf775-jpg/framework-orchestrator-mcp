@@ -1,21 +1,17 @@
 """MCP registration layer. Registers tools, prompts and resources and delegates to core/."""
 
 import logging
-from collections.abc import Callable
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
-from mcp.server.mcpserver.prompts import Prompt
-from mcp.server.mcpserver.prompts.base import PromptArgument
 
-from framework_orchestrator import __version__
-from framework_orchestrator.config import DATA_DIRS, PROMPTS_DIR, TEMPLATES_DIR
+from framework_orchestrator import __version__, server_recorder
+from framework_orchestrator.config import DATA_DIRS, TEMPLATES_DIR
 from framework_orchestrator.core import (
     detector,
     generator,
     planner,
-    prompt_loader,
     registry,
     resources,
     scaffolder,
@@ -24,8 +20,9 @@ from framework_orchestrator.core import (
 )
 from framework_orchestrator.core import locators as locator_agent
 from framework_orchestrator.core.errors import ToolError
-from framework_orchestrator.core.models import ClassRequest, LocatorRequest, PromptSpec
+from framework_orchestrator.core.models import ClassRequest, LocatorRequest
 from framework_orchestrator.logging_setup import configure_logging
+from framework_orchestrator.server_prompts import register_prompts
 
 SERVER_NAME = "framework-orchestrator"
 
@@ -176,18 +173,19 @@ def add_locators(
 ) -> dict[str, Any]:
     """Insert only new, unique locators into an existing page class (Locator Agent).
 
-    Call when: a Java (Selenium) or TypeScript (Playwright) page class exists and you chose
-        locators for new elements, e.g. from HTML. Send them all; the server deduplicates.
+    Call when: a Java, TypeScript or Python page class (Selenium or Playwright) exists and you
+        chose locators for new elements, e.g. from HTML. Send them all; the server deduplicates.
     Do NOT call when: the page class does not exist yet (generate_class), or to change or
         remove existing locators (edit the file and write_file).
     Args: page_class_path: path relative to root, e.g. pages/LoginPage.ts. locators: [{name
-        (camelCase + element suffix, e.g. signInButton), strategy, value, accessible_name?}];
+        (camelCase + element suffix, e.g. signInButton; Python gets
+        sign_in_button), strategy, value, accessible_name?}];
         strategy: id | css | xpath | name | testid (data-testid value), plus role | label |
-        placeholder | text for TypeScript; accessible_name: role's name option ("Sign in").
+        placeholder | text for Playwright; accessible_name: role's name option ("Sign in").
         root: absolute path of the user's workspace folder. dry_run: write nothing.
     Returns: status ("ok" | "partial": some entries rejected | "error"); page_class_path;
-        dry_run; style (Java "by" | "findby"; TS "constructor" | "initializer", matching the
-        class); added; skipped_duplicates [{name, reason: name_exists | value_exists,
+        dry_run; style (Selenium "by" | "findby"; Playwright "constructor" | "initializer",
+        matching the class); added; skipped_duplicates [{name, reason: name_exists | value_exists,
         existing}]; renamed [{requested, name}]; errors: rejected entries with code
         BRITTLE_LOCATOR, INVALID_NAME, INVALID_STRATEGY or INVALID_LOCATOR. Tool failures:
         ROOT_NOT_FOUND, OUTSIDE_ROOT, FILE_NOT_FOUND, UNSUPPORTED_FILE, PARSE_ERROR,
@@ -257,35 +255,8 @@ def kind_template(pack: str, kind: str) -> str:
         raise _resource_error(exc) from exc
 
 
-def _prompt_renderer(spec: PromptSpec) -> Callable[..., str]:
-    def render(**arguments: str) -> str:
-        return prompt_loader.render_spec(spec, arguments)
-
-    return render
-
-
-def _register_prompts() -> None:
-    """Register every valid prompts/*.md file as an MCP prompt (slash command)."""
-    specs, errors = prompt_loader.list_prompts(PROMPTS_DIR)
-    for error in errors:
-        logger.warning("Skipping invalid prompt %s: %s", error.file, error.message)
-    for spec in specs:
-        arguments = [
-            PromptArgument(name=a.name, description=a.description, required=a.required)
-            for a in spec.arguments
-        ]
-        prompt = Prompt(
-            name=spec.name,
-            title=None,
-            description=spec.description,
-            arguments=arguments,
-            fn=_prompt_renderer(spec),
-            context_kwarg=None,
-        )
-        mcp.add_prompt(prompt)
-
-
-_register_prompts()
+register_prompts(mcp)
+server_recorder.register(mcp)
 
 
 def main() -> None:

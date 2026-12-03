@@ -1,0 +1,30 @@
+name: selenium-ts-cucumber-bdd
+display_name: Selenium + TypeScript + Cucumber (BDD with page objects)
+language: typescript
+test_tool: selenium
+runner: cucumber
+pattern: bdd
+build_tool: npm
+detect:
+  files: ["package.json"]
+  dependencies: ["selenium-webdriver", "@cucumber/cucumber"]
+variables:
+  - {name: project_name, default: "qa-automation", required: true, pattern: '[a-z0-9][a-z0-9._-]*'}
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: typescript_version, default: "6.0.3", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: node_types_version, default: "24.19.4", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: selenium_version, default: "4.54.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: selenium_types_version, default: "4.35.7", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: cucumber_version, default: "13.3.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: tsx_version, default: "4.23.15", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.ts.j2, path: "pages/{{name}}.ts"}
+  step: {template: kinds/steps.ts.j2, path: "steps/{{name_camel}}.ts"}
+  feature: {template: kinds/feature.feature.j2, path: "features/{{name_camel}}.feature"}
+  util: {template: kinds/util.ts.j2, path: "utils/{{name}}.ts"}
+naming:
+  page_suffix: Page
+  test_suffix: Steps
+  locator_field: camelCase
+  locator_style: by_field
+locator_priority: [id, testid, name, css, xpath]

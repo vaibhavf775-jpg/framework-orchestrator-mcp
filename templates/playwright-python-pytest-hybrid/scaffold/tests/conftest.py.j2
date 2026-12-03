@@ -1,0 +1,19 @@
+"""Fixtures shared by every test. pytest-playwright provides `page`, `context` and `browser`."""
+
+import pytest
+from playwright.sync_api import Page
+
+from utils import settings
+
+
+@pytest.fixture(scope="session")
+def base_url() -> str:
+    return settings.BASE_URL
+
+
+@pytest.fixture
+def app_page(page: Page) -> Page:
+    """A page already opened at the base URL."""
+    page.set_default_timeout(settings.TIMEOUT_SECONDS * 1000)
+    page.goto(settings.BASE_URL)
+    return page

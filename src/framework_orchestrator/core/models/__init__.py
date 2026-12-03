@@ -21,8 +21,10 @@ from framework_orchestrator.core.models.locators import (
 Language = Literal["java", "typescript", "python", "unknown"]
 BuildTool = Literal["maven", "gradle", "npm", "uv", "pip", "none"]
 TestTool = Literal["selenium", "playwright", "restassured", "cucumber", "none"]
-Runner = Literal["testng", "junit5", "pytest", "playwright-test", "none"]
-Pattern = Literal["pom", "bdd", "screenplay", "none"]
+Runner = Literal[
+    "testng", "junit5", "pytest", "playwright-test", "cucumber", "mocha", "none"
+]
+Pattern = Literal["pom", "hybrid", "bdd", "screenplay", "none"]
 ClassKind = Literal["page", "test", "step", "util", "api_client", "base", "other"]
 
 
@@ -71,6 +73,7 @@ class PackInfo(BaseModel):
     variables: list[PackVariable] = Field(default_factory=list)
     kinds: dict[str, PackKind] = Field(default_factory=dict)
     naming: dict[str, str] = Field(default_factory=dict)
+    locator_priority: list[str] = Field(default_factory=list)  # recorder ranking, best first
 
     def variable(self, name: str) -> PackVariable | None:
         return next((v for v in self.variables if v.name == name), None)

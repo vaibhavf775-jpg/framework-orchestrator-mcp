@@ -40,6 +40,7 @@ class LocatorEditor(Protocol):
     language: str
     strategies: tuple[str, ...]
     reserved: frozenset[str]
+    snake_names: bool  # member names are written in snake_case
 
     def outline(self, source: str, class_name: str) -> PageOutline | None:
         """Outline the page class; None if there is none. Raises SourceParseError."""
@@ -97,19 +98,24 @@ def _value_problem(req: LocatorRequest) -> tuple[str, str] | None:
     return None
 
 
-def _is_identifier(name: str, reserved: frozenset[str]) -> bool:
-    return name.isascii() and name.isalnum() and name[:1].islower() and name not in reserved
+def _is_identifier(name: str, reserved: frozenset[str], snake: bool) -> bool:
+    body = name.replace("_", "") if snake else name
+    return name.isascii() and body.isalnum() and name[:1].islower() and name not in reserved
 
 
 def check_request(
-    req: LocatorRequest, file: str, strategies: tuple[str, ...], reserved: frozenset[str]
+    req: LocatorRequest,
+    file: str,
+    strategies: tuple[str, ...],
+    reserved: frozenset[str],
+    snake: bool = False,
 ) -> ErrorDetail | None:
     """Why `req` is rejected (INVALID_STRATEGY / INVALID_LOCATOR / INVALID_NAME /
     BRITTLE_LOCATOR), or None if it is acceptable for this language."""
     problem: tuple[str, str] | None
     if req.strategy not in strategies:
         problem = "INVALID_STRATEGY", f"strategy must be one of {', '.join(strategies)}"
-    elif not _is_identifier(req.name, reserved):
+    elif not _is_identifier(req.name, reserved, snake):
         problem = "INVALID_NAME", "name must be a camelCase identifier, e.g. signInButton"
     else:
         problem = _value_problem(req)

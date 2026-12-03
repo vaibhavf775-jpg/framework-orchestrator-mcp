@@ -1,0 +1,27 @@
+package {{ base_package }}.hooks;
+
+import {{ base_package }}.driver.PlaywrightFactory;
+import {{ base_package }}.utils.ConfigReader;
+import io.cucumber.java.After;
+import io.cucumber.java.Before;
+import io.cucumber.java.Scenario;
+
+/** Opens a browser before each scenario and closes it afterwards. */
+public class Hooks {
+
+    @Before
+    public void setUp() {
+        PlaywrightFactory.initPage().navigate(ConfigReader.get("base.url"));
+    }
+
+    @After
+    public void tearDown(Scenario scenario) {
+        try {
+            if (scenario.isFailed()) {
+                scenario.attach(PlaywrightFactory.getPage().screenshot(), "image/png", scenario.getName());
+            }
+        } finally {
+            PlaywrightFactory.close();
+        }
+    }
+}

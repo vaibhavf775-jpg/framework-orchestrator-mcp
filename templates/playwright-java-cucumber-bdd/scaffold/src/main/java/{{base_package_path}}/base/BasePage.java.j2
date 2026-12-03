@@ -1,0 +1,39 @@
+package {{ base_package }}.base;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+
+/** Parent of every page object. Locators auto-wait; never add fixed sleeps. */
+public abstract class BasePage {
+
+    protected final Page page;
+
+    protected BasePage(Page page) {
+        this.page = page;
+    }
+
+    /** Clicks the element. */
+    protected void click(Locator locator) {
+        locator.click();
+    }
+
+    /** Replaces the element's value with {@code text}. */
+    protected void fill(Locator locator, String text) {
+        locator.fill(text);
+    }
+
+    /** Returns the visible text of the element. */
+    protected String getText(Locator locator) {
+        return locator.innerText().trim();
+    }
+
+    /** Returns true if the element is visible right now, without waiting. */
+    protected boolean isVisible(Locator locator) {
+        return locator.isVisible();
+    }
+
+    /** Returns the current page title. */
+    public String getTitle() {
+        return page.title();
+    }
+}

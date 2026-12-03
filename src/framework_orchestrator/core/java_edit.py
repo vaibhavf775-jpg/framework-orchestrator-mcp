@@ -23,7 +23,7 @@ _IMPORTS: dict[str, list[str]] = {
 }
 
 
-def _java_string(value: str) -> str:
+def java_string(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -34,10 +34,10 @@ def render_field(req: LocatorRequest, style: LocatorStyle, indent: str) -> list[
         strategy, value = "css", f"[data-testid='{value}']"
     if style == "findby":
         return [
-            f"{indent}@FindBy({strategy} = {_java_string(value)})",
+            f"{indent}@FindBy({strategy} = {java_string(value)})",
             f"{indent}private WebElement {req.name};",
         ]
-    by = f"By.{_BY_METHOD[strategy]}({_java_string(value)})"
+    by = f"By.{_BY_METHOD[strategy]}({java_string(value)})"
     return [f"{indent}private final By {req.name} = {by};"]
 
 
@@ -64,10 +64,11 @@ def insertion_point(outline: ClassOutline, lines: list[str]) -> tuple[int, str]:
     return outline.body_line, indent_of(lines[outline.line - 1]) + "    "
 
 
-def _import_insertion(outline: ClassOutline, style: LocatorStyle) -> tuple[int, list[str]]:
+def import_insertion(outline: ClassOutline, needed: list[str]) -> tuple[int, list[str]]:
+    """(line to insert after, import lines) for the `needed` imports the file lacks."""
     missing = [
         imp
-        for imp in _IMPORTS[style]
+        for imp in needed
         if imp not in outline.imports and imp.rsplit(".", 1)[0] + ".*" not in outline.imports
     ]
     block = [f"import {imp};" for imp in missing]
@@ -86,6 +87,7 @@ class JavaLocatorEditor:
     language = "java"
     strategies: tuple[str, ...] = ("id", "css", "xpath", "name", "testid")
     reserved = JAVA_RESERVED
+    snake_names = False
 
     def outline(self, source: str, class_name: str) -> PageOutline | None:
         native = outline_class(source, class_name)
@@ -107,5 +109,5 @@ class JavaLocatorEditor:
         lines = source.splitlines(keepends=True)
         after, indent = insertion_point(native, lines)
         fields = [ln for req in added for ln in render_field(req, outline.style, indent)]
-        edits = [(after, fields), _import_insertion(native, outline.style)]
+        edits = [(after, fields), import_insertion(native, _IMPORTS[outline.style])]
         return apply_insertions(lines, edits, newline_of(source))

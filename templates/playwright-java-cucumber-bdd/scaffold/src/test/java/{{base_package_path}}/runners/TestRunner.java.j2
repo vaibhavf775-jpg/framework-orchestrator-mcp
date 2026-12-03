@@ -1,0 +1,12 @@
+package {{ base_package }}.runners;
+
+import io.cucumber.testng.AbstractTestNGCucumberTests;
+import io.cucumber.testng.CucumberOptions;
+
+/** Runs every feature file through TestNG. Filter with -Dcucumber.filter.tags="@smoke". */
+@CucumberOptions(
+        features = "src/test/resources/features",
+        glue = {"{{ base_package }}.steps", "{{ base_package }}.hooks"},
+        plugin = {"pretty", "html:target/cucumber-report.html", "json:target/cucumber-report.json"})
+public class TestRunner extends AbstractTestNGCucumberTests {
+}

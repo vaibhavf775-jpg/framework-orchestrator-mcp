@@ -1,0 +1,36 @@
+package {{ base_package }}.tests;
+
+import {{ base_package }}.base.BaseTest;
+import {{ base_package }}.keywords.CustomKeywords;
+import {{ base_package }}.keywords.KeywordEngine;
+import {{ base_package }}.keywords.KeywordFile;
+import {{ base_package }}.keywords.KeywordStep;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+
+/** Runs every test in src/test/resources/testdata/keywords/*.csv. */
+public class KeywordTest extends BaseTest {
+
+    @DataProvider(name = "keywordTests")
+    public Object[][] keywordTests() {
+        Map<String, List<KeywordStep>> tests = KeywordFile.load(Path.of("src/test/resources/testdata/keywords"));
+        Object[][] rows = new Object[tests.size()][2];
+        int i = 0;
+        for (Map.Entry<String, List<KeywordStep>> test : tests.entrySet()) {
+            rows[i][0] = test.getKey();
+            rows[i][1] = test.getValue();
+            i++;
+        }
+        return rows;
+    }
+
+    @Test(dataProvider = "keywordTests")
+    public void keywordTest(String name, List<KeywordStep> steps) {
+        KeywordEngine engine = new KeywordEngine(driver());
+        CustomKeywords.register(engine, driver());
+        engine.run(steps);
+    }
+}

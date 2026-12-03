@@ -1,0 +1,16 @@
+import type { Page } from '@playwright/test';
+import { BasePage } from './BasePage';
+
+/** {{ spec_summary }} */
+export class {{ name }} extends BasePage {
+  // ---- Locators ----
+  // TODO(llm): declare locators as `readonly <camelName>: Locator;` (add `Locator` to the type import)
+
+  constructor(page: Page) {
+    super(page);
+    // TODO(llm): assign each locator, e.g. this.signInButton = page.getByRole('button', { name: 'Sign in' });
+  }
+
+  // ---- Actions ----
+  // TODO(llm): one async method per user action; navigation methods return the next page object
+}

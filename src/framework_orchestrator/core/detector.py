@@ -27,21 +27,31 @@ logger = logging.getLogger(__name__)
 
 # Dependency coordinate (maven "group:artifact" or npm name) prefix -> value. First match wins.
 _TEST_TOOL_DEPS: list[tuple[str, TestTool]] = [
-    ("io.cucumber:", "cucumber"),
-    ("@cucumber/cucumber", "cucumber"),
     ("com.microsoft.playwright:", "playwright"),
     ("@playwright/test", "playwright"),
     ("org.seleniumhq.selenium:", "selenium"),
     ("selenium-webdriver", "selenium"),
+    ("pypi:playwright", "playwright"),
+    ("pypi:pytest-playwright", "playwright"),
+    ("pypi:selenium", "selenium"),
     ("io.rest-assured:", "restassured"),
+    ("io.cucumber:", "cucumber"),
+    ("@cucumber/cucumber", "cucumber"),
+]
+_BDD_DEPS: list[tuple[str, bool]] = [
+    (dep, True) for dep in ("io.cucumber:", "@cucumber/cucumber", "pypi:pytest-bdd", "pypi:behave")
 ]
 _RUNNER_DEPS: list[tuple[str, Runner]] = [
+    ("@cucumber/cucumber", "cucumber"),
     ("org.testng:testng", "testng"),
     ("org.junit.jupiter:", "junit5"),
     ("@playwright/test", "playwright-test"),
+    ("mocha", "mocha"),
+    ("pypi:pytest", "pytest"),
 ]
 _SKIP_DIRS = {"target", "build", "out", "dist", "node_modules", "venv", "__pycache__"}
 _LAYER_PACKAGES = {"pages", "tests", "base", "utils", "driver", "api", "steps", "config"}
+_LAYER_PACKAGES |= {"hooks", "runners", "context", "listeners", "data", "keywords"}
 
 
 T = TypeVar("T")
@@ -100,10 +110,22 @@ def _base_package(classes: list[ClassInfo], group_id: str | None) -> str | None:
     return ".".join(common) or group_id
 
 
-def _pattern(root: Path, deps: list[str], classes: list[ClassInfo]) -> Pattern:
-    is_cucumber = _first_match(deps, _TEST_TOOL_DEPS, "none") == "cucumber"
-    if is_cucumber or next(_walk_files(root, (".feature",)), None) is not None:
+def project_test_tool(root: Path) -> TestTool:
+    """Test tool named by the build file in `root`; "none" when it is missing or invalid."""
+    try:
+        return _first_match(read_build_info(root).dependencies, _TEST_TOOL_DEPS, "none")
+    except BuildFileError:
+        return "none"
+
+
+def _pattern(
+    root: Path, deps: list[str], classes: list[ClassInfo], pack: PackInfo | None
+) -> Pattern:
+    has_feature = next(_walk_files(root, (".feature",)), None) is not None
+    if has_feature or _first_match(deps, _BDD_DEPS, False):
         return "bdd"
+    if pack is not None and pack.pattern == "hybrid":
+        return "hybrid"
     if any(c.kind == "page" for c in classes):
         return "pom"
     return "none"
@@ -134,12 +156,13 @@ def _build_result(root: Path, build: BuildInfo, packs: list[PackInfo]) -> Detect
     classes = _scan_classes(root, build.language)
     language = build.language if build.language != "unknown" else _infer_language(classes)
     matched = _match_pack(root, build.dependencies, packs)
+    pack = next((p for p in packs if p.name == matched), None)
     return DetectResult(
         language=language,
         build_tool=build.build_tool,
         test_tool=_first_match(build.dependencies, _TEST_TOOL_DEPS, "none"),
         runner=_first_match(build.dependencies, _RUNNER_DEPS, "none"),
-        pattern=_pattern(root, build.dependencies, classes),
+        pattern=_pattern(root, build.dependencies, classes, pack),
         base_package=_base_package(classes, build.group_id),
         matched_pack=matched,
         existing_classes=classes,

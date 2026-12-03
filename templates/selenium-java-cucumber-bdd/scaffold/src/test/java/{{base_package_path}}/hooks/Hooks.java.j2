@@ -1,0 +1,31 @@
+package {{ base_package }}.hooks;
+
+import {{ base_package }}.driver.DriverFactory;
+import {{ base_package }}.utils.ConfigReader;
+import io.cucumber.java.After;
+import io.cucumber.java.Before;
+import io.cucumber.java.Scenario;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.WebDriver;
+
+/** Opens a browser before each scenario and closes it afterwards. */
+public class Hooks {
+
+    @Before
+    public void setUp() {
+        DriverFactory.initDriver().get(ConfigReader.get("base.url"));
+    }
+
+    @After
+    public void tearDown(Scenario scenario) {
+        try {
+            WebDriver driver = DriverFactory.getDriver();
+            if (scenario.isFailed()) {
+                scenario.attach(((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES), "image/png", scenario.getName());
+            }
+        } finally {
+            DriverFactory.quitDriver();
+        }
+    }
+}

@@ -6,6 +6,7 @@ from tree_sitter import Node, Tree
 
 from framework_orchestrator.core.locator_rules import LocatorKey, normalise_value, testid_key
 from framework_orchestrator.core.parsers.ts_parser import find_class, parse_tree, text
+from framework_orchestrator.core.playwright_rules import selector_key
 
 _GET_BY = {
     "getByLabel": "label",
@@ -62,7 +63,7 @@ class TsClassOutline:
     imports_end_line: int | None = None
 
 
-def _string_value(node: Node | None) -> str | None:
+def string_value(node: Node | None) -> str | None:
     """Value of a string literal or substitution-free template literal; None otherwise."""
     if node is None or node.type not in ("string", "template_string"):
         return None
@@ -81,17 +82,8 @@ def _option(args: list[Node], key: str) -> str | None:
     for obj in (a for a in args[1:] if a.type == "object"):
         for pair in (p for p in obj.named_children if p.type == "pair"):
             if text(pair.child_by_field_name("key")).strip("'\"") == key:
-                return _string_value(pair.child_by_field_name("value"))
+                return string_value(pair.child_by_field_name("value"))
     return None
-
-
-def _selector_key(selector: str) -> LocatorKey:
-    s = selector.strip()
-    if s.startswith("xpath="):
-        return "xpath", normalise_value(s[6:])
-    if s.startswith(("//", "..")):
-        return "xpath", normalise_value(s)
-    return "css", normalise_value(s.removeprefix("css="))
 
 
 def _call_parts(node: Node | None) -> tuple[str, Node, list[Node]] | None:
@@ -125,11 +117,11 @@ def expression_key(node: Node | None) -> LocatorKey | None:
     if parts is None or node is None:
         return None
     method, receiver, args = parts
-    first = _string_value(args[0]) if args else None
+    first = string_value(args[0]) if args else None
     if first is None or _is_chained(receiver):
         return "chain", normalise_value(text(node))
     if method == "locator":
-        return _selector_key(first)
+        return selector_key(first)
     if method == "getByTestId":
         return testid_key(first)
     if method == "getByRole":
@@ -143,7 +135,7 @@ def expression_key_of(expression: str) -> LocatorKey | None:
     return expression_key(statement.named_children[0] if statement.named_children else None)
 
 
-def _lines(node: Node) -> tuple[int, int]:
+def member_lines(node: Node) -> tuple[int, int]:
     """(first, last) line of a member, including a `;` the grammar emits as a sibling."""
     end, nxt = node.end_point.row, node.next_sibling
     if nxt is not None and nxt.type == ";":
@@ -153,9 +145,9 @@ def _lines(node: Node) -> tuple[int, int]:
 
 def _imports(tree: Tree, outline: TsClassOutline) -> None:
     for stmt in (c for c in tree.root_node.named_children if c.type == "import_statement"):
-        outline.imports_end_line = _lines(stmt)[1]
+        outline.imports_end_line = member_lines(stmt)[1]
         source = stmt.child_by_field_name("source")
-        if source is None or _string_value(source) != _PLAYWRIGHT:
+        if source is None or string_value(source) != _PLAYWRIGHT:
             continue
         clause = next((c for c in stmt.named_children if c.type == "import_clause"), None)
         named = next(
@@ -177,7 +169,7 @@ def _imports(tree: Tree, outline: TsClassOutline) -> None:
 def _field(member: Node, outline: TsClassOutline, fields: dict[str, tuple[int, int]]) -> None:
     name = text(member.child_by_field_name("name"))
     outline.member_names.append(name)
-    fields[name] = _lines(member)
+    fields[name] = member_lines(member)
     value, typ = member.child_by_field_name("value"), member.child_by_field_name("type")
     if text(typ).lstrip(":").strip() == "Locator" or is_locator_call(value):
         outline.locators.append(
@@ -217,7 +209,7 @@ def _statement(
         return
     callee = expr.child_by_field_name("function") if expr.type == "call_expression" else None
     if callee is not None and callee.type == "super":
-        ctor.super_call = _lines(stmt)
+        ctor.super_call = member_lines(stmt)
         return
     left, right = expr.child_by_field_name("left"), expr.child_by_field_name("right")
     if expr.type != "assignment_expression" or left is None or left.type != "member_expression":
@@ -230,7 +222,7 @@ def _statement(
         loc = TsLocator(name, decl=fields.get(name))
         outline.locators.append(loc)
     if loc is not None:
-        loc.assign, loc.key = _lines(stmt), loc.key or expression_key(right)
+        loc.assign, loc.key = member_lines(stmt), loc.key or expression_key(right)
 
 
 def outline_ts_class(source: str, class_name: str | None = None) -> TsClassOutline | None:

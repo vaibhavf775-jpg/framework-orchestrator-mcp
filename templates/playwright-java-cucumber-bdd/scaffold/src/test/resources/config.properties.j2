@@ -1,0 +1,7 @@
+# Default configuration. Override any key with -D<key>=<value>.
+# Environment-specific values go in config-<env>.properties, selected with -Denv=qa|uat.
+# Secrets come from environment variables, never from this file.
+base.url={{ base_url }}
+browser=chromium
+headless=true
+explicit.wait.seconds=10

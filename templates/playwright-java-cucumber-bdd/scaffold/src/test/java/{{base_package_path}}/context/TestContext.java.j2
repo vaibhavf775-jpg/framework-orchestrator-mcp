@@ -1,0 +1,13 @@
+package {{ base_package }}.context;
+
+import {{ base_package }}.driver.PlaywrightFactory;
+import com.microsoft.playwright.Page;
+
+/** Shared by the step classes of one scenario; PicoContainer creates it and injects it. */
+public class TestContext {
+
+    /** Returns this scenario's page. */
+    public Page getPage() {
+        return PlaywrightFactory.getPage();
+    }
+}

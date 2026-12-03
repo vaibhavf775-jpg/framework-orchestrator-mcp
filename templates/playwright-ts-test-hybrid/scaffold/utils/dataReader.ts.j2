@@ -1,0 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Rows of `testdata/<file>`, one object per data-driven test run. */
+export function readRows<T>(file: string): T[] {
+  return JSON.parse(readFileSync(join(process.cwd(), 'testdata', file), 'utf-8')) as T[];
+}

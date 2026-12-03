@@ -1,0 +1,10 @@
+"""Project keywords that call page objects."""
+
+from playwright.sync_api import Page
+
+from keywords.engine import KeywordEngine
+
+
+def register_custom_keywords(engine: KeywordEngine, page: Page) -> None:
+    """Add the project's keywords to `engine`."""
+    # TODO(llm): e.g. engine.register("signIn", lambda _, value: LoginPage(page).sign_in(value))

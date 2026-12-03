@@ -12,6 +12,7 @@ Commit after each phase.
 | 4 | `validate` with structured errors |
 | 5 | `add_locators` (Locator Agent) with AST dedupe |
 | 6 | Second pack (Playwright TS or Cucumber BDD), proving no core changes are needed |
+| 7 | `start_recording` / `stop_recording` (browser recorder) feeding `generate_class` and `add_locators` |
 
 ---
 
@@ -290,6 +291,90 @@ detect_project on a package.json containing @playwright/test returns matched_pac
 ## Tone
 Concise.
 ```
+
+---
+
+## Phase 7: Browser recorder (`start_recording`, `stop_recording`)
+
+```markdown
+## Role
+You are a senior test automation engineer and Python engineer experienced with Playwright, browser events and
+threaded resource management.
+
+## Instructions
+1. Read docs/04 (start_recording, stop_recording, add_locators) and both conventions files.
+2. Add Playwright as the optional extra `recorder` (and as a dev dependency); import it lazily.
+3. Implement core/recorder/session.py: a BrowserDriver protocol, a RecorderSession that owns the driver on its own
+   thread, and a SessionStore (max 3 open sessions, 15-minute timeout, 2000-event cap, stop_all at exit).
+4. Implement core/recorder/inject.js: report trusted click / fill / select / check / uncheck / press-Enter events
+   with locator candidates and their live match counts; mask password and one-time-code values in the page.
+5. Implement core/recorder/elements.py (names, element types, ranking by `locator_priority`, reuse
+   locator_rules.check_request) and core/recorder/pages.py (group by URL, dedupe elements, global step order).
+6. Add `locator_priority` to PackInfo and both pack.yaml files.
+7. Implement core/recorder/service.py and register both tools in server_recorder.py.
+8. Create prompts/record-page.md and prompts/_internal/apply-recording.md (RICE-PoT).
+9. Tests: ranking, naming, grouping, masking, malformed events, session lifecycle with a fake driver, a stdio
+   registration test, and a real headless-browser test skipped without Playwright.
+10. Run ruff, mypy and pytest.
+
+## Context
+- The server records and ranks; the host LLM confirms class names, writes action methods and calls the existing
+  generate_class / add_locators / write_file / validate tools. No LLM calls in the server.
+- MCP hosts time out long tool calls, so recording is two calls: start returns at once, stop is called when the
+  user says they are done.
+
+## Example
+The user records sign-in on /login. stop_recording returns LoginPage with usernameInput (id), passwordInput (id,
+value "<masked>") and signInButton (testid) and three ordered steps; the host writes `login(username, password)`.
+
+## Parameters
+- MUST: never write files from the recorder tools
+- MUST: every chosen locator passes add_locators validation for the pack's language
+- MUST NOT: send typed secrets out of the page
+- MUST NOT: require Playwright for any other tool
+
+## Output
+- core/recorder/*, server_recorder.py, two prompts, docs/04 entries, tests passing
+
+## Tone
+Concise.
+```
+
+**Done when:** `/mcp__framework-orchestrator__record-page https://<app>/login` opens a browser, and after the user
+says "done" the assistant creates or extends the page classes and `validate` passes.
+
+---
+
+## Phase 8: BDD and POM hybrid packs
+
+```markdown
+## Role
+You are a senior test automation engineer and Python engineer.
+
+## Instructions
+1. Add Python parsing and locator editors for Selenium Python, Playwright Python, Selenium TypeScript and Playwright Java.
+2. Read Python dependencies in core/build_files.py; add runners `cucumber`, `mocha` and pattern `hybrid`.
+3. Add a BDD pack and a hybrid pack for {selenium, playwright} x {java, typescript, python}, with conventions.
+4. Test that every pack scaffolds, is detected again, generates every kind, builds, and runs in a browser.
+
+## Context
+- Packs stay data-only. Core changes are limited to the languages and editors that were missing.
+
+## Example
+detect_project on a scaffolded selenium-python-pytest-bdd project returns that pack and pattern="bdd".
+
+## Parameters
+- MUST: the two plain POM packs keep working unchanged
+- MUST: skeletons compile with every TODO(llm) left in place
+
+## Output
+- 12 packs, 12 conventions files, editors, tests, updated docs
+
+## Tone
+Concise.
+```
+
+**Done when:** `FO_RUN_STACKS=1 uv run pytest tests/integration/test_stacks_real.py` passes.
 
 ---
 

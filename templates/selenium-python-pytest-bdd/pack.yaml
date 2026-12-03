@@ -1,0 +1,27 @@
+name: selenium-python-pytest-bdd
+display_name: Selenium + Python + pytest-bdd (BDD with page objects)
+language: python
+test_tool: selenium
+runner: pytest
+pattern: bdd
+build_tool: pip
+detect:
+  files: []
+  dependencies: ["pypi:selenium", "pypi:pytest", "pypi:pytest-bdd"]
+variables:
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: pytest_version, default: "9.2.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: ruff_version, default: "0.17.6", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: selenium_version, default: "4.54.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: pytest_bdd_version, default: "9.0.1", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.py.j2, path: "pages/{{name_snake}}.py"}
+  step: {template: kinds/steps.py.j2, path: "tests/step_defs/test_{{name_snake.removesuffix('_steps')}}.py"}
+  feature: {template: kinds/feature.feature.j2, path: "features/{{name_snake}}.feature"}
+  util: {template: kinds/util.py.j2, path: "utils/{{name_snake}}.py"}
+naming:
+  page_suffix: Page
+  test_suffix: Steps
+  locator_field: snake_case
+  locator_style: by_tuple
+locator_priority: [id, testid, name, css, xpath]

@@ -1,0 +1,17 @@
+package {{ base_package }}.keywords;
+
+/** One row of a keyword CSV file. */
+public class KeywordStep {
+
+    public final String source;
+    public final String keyword;
+    public final String target;
+    public final String value;
+
+    public KeywordStep(String source, String keyword, String target, String value) {
+        this.source = source;
+        this.keyword = keyword;
+        this.target = target;
+        this.value = value;
+    }
+}

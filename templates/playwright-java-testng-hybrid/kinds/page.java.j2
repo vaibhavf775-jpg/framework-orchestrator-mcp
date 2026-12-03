@@ -1,0 +1,18 @@
+package {{ base_package }}.pages;
+
+import {{ base_package }}.base.BasePage;
+import com.microsoft.playwright.Page;
+
+/** {{ spec_summary }} */
+public class {{ name }} extends BasePage {
+
+    // ---- Locators ----
+    // TODO(llm): add locators as `private final Locator <camelName> = page.getByRole(...);`
+
+    public {{ name }}(Page page) {
+        super(page);
+    }
+
+    // ---- Actions ----
+    // TODO(llm): add one public method per user action; return next Page object for navigation
+}

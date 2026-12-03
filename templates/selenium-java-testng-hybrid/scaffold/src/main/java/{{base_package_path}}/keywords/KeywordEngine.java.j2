@@ -1,0 +1,83 @@
+package {{ base_package }}.keywords;
+
+import {{ base_package }}.utils.ConfigReader;
+import java.net.URI;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+/** Runs keyword steps. Targets are written strategy=value (id, name, css, xpath or testid). */
+public class KeywordEngine {
+
+    private final Map<String, Keyword> keywords = new HashMap<>();
+    private final WebDriver driver;
+    private final WebDriverWait wait;
+
+    public KeywordEngine(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, Duration.ofSeconds(ConfigReader.getInt("explicit.wait.seconds")));
+        register("open", (target, value) -> driver.get(URI.create(ConfigReader.get("base.url")).resolve(value).toString()));
+        register("click", (target, value) -> wait.until(ExpectedConditions.elementToBeClickable(by(target))).click());
+        register("type", (target, value) -> type(target, value));
+        register("verifyText", (target, value) -> wait.until(ExpectedConditions.textToBe(by(target), value)));
+        register("verifyVisible", (target, value) -> visible(target));
+        register("verifyTitle", (target, value) -> wait.until(ExpectedConditions.titleIs(value)));
+    }
+
+    /** Adds a keyword, or replaces one with the same name. */
+    public final void register(String name, Keyword keyword) {
+        keywords.put(name, keyword);
+    }
+
+    /** Runs the steps in order; a failure names the CSV row. */
+    public void run(List<KeywordStep> steps) {
+        for (KeywordStep step : steps) {
+            Keyword keyword = keywords.get(step.keyword);
+            if (keyword == null) {
+                throw new IllegalArgumentException(step.source + ": unknown keyword '" + step.keyword + "'");
+            }
+            try {
+                keyword.run(KeywordFile.expand(step.target), KeywordFile.expand(step.value));
+            } catch (RuntimeException | AssertionError e) {
+                throw new AssertionError(step.source + " (" + step.keyword + "): " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private WebElement visible(String target) {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(by(target)));
+    }
+
+    private void type(String target, String value) {
+        WebElement element = visible(target);
+        element.clear();
+        element.sendKeys(value);
+    }
+
+    private static By by(String target) {
+        String[] parts = target.split("=", 2);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Target must be strategy=value: " + target);
+        }
+        switch (parts[0]) {
+            case "id":
+                return By.id(parts[1]);
+            case "name":
+                return By.name(parts[1]);
+            case "css":
+                return By.cssSelector(parts[1]);
+            case "xpath":
+                return By.xpath(parts[1]);
+            case "testid":
+                return By.cssSelector("[data-testid='" + parts[1] + "']");
+            default:
+                throw new IllegalArgumentException("Unknown locator strategy: " + target);
+        }
+    }
+}

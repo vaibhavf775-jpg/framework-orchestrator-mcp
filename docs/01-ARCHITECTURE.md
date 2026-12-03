@@ -36,6 +36,7 @@ The assistant uses FrameworkOrchestrator to produce a consistent, compilable fra
 │   │              core/locators.py     add_locators (AST dedupe)              │
 │   │              core/writer.py       write_file (safe write)                │
 │   │              core/validator.py    validate (mvn/tsc/ruff → JSON errors)  │
+│   │              core/recorder/       start/stop_recording (Playwright)      │
 │   ├─ Prompts ───► prompts/*.md        RICE-PoT slash commands                │
 │   └─ Resources ─► conventions/*.md    house style per stack                  │
 │                  templates/<pack>/    Jinja2 template packs                  │
@@ -51,6 +52,8 @@ The assistant uses FrameworkOrchestrator to produce a consistent, compilable fra
 5. **Scaffold.** `scaffold_framework(manifest)` renders the templates and skips existing files.
 6. **Generate classes.** For each class, `generate_class(kind, name, spec)` returns a rendered skeleton plus RICE-PoT `instructions`. The host LLM fills the body and calls `write_file`.
 7. **Locators.** `add_locators(page_class, elements)` inserts only new, unique locators.
+   Alternatively, `start_recording(url)` / `stop_recording(session_id)` record the user's actions in a real browser
+   and return pages, ranked locators and steps that feed steps 6 and 7.
 8. **Validate.** `validate(root)` returns structured errors. The host fixes them and repeats until clean.
 
 ## The "instructions" pattern (how the server steers without an LLM)

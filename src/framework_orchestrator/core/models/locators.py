@@ -25,8 +25,8 @@ class LocatorInfo(BaseModel):
 
 
 class LocatorRequest(BaseModel):
-    """A locator to add. `strategy`: id, css, xpath, name, testid (data-testid value); TypeScript
-    (Playwright) pages also accept role, label, placeholder and text. `accessible_name` is the
+    """A locator to add. `strategy`: id, css, xpath, name, testid (data-testid value); Playwright
+    pages also accept role, label, placeholder and text. `accessible_name` is the
     `name` option of a role locator, e.g. role=button + accessible_name="Sign in"."""
 
     name: str

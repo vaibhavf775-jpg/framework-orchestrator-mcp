@@ -1,0 +1,57 @@
+"""Reads keyword CSV files (test,keyword,target,value). A blank test continues the one above."""
+
+import csv
+import os
+import re
+from dataclasses import dataclass
+
+from utils.settings import ROOT
+
+FOLDER = ROOT / "testdata" / "keywords"
+
+
+@dataclass(frozen=True)
+class KeywordStep:
+    source: str
+    keyword: str
+    target: str
+    value: str
+
+
+def load_keyword_tests() -> dict[str, list[KeywordStep]]:
+    """Test name to steps for every CSV file in testdata/keywords."""
+    tests: dict[str, list[KeywordStep]] = {}
+    for file in sorted(FOLDER.glob("*.csv")):
+        name = ""
+        with file.open(encoding="utf-8-sig", newline="") as handle:
+            for number, row in enumerate(csv.reader(handle), start=1):
+                if number == 1 or not "".join(row).strip():
+                    continue
+                test, keyword, target, value = (row + [""] * 4)[:4]
+                source = f"{file.name} row {number}"
+                if test.strip():
+                    name = f"{file.name}: {test.strip()}"
+                if not name:
+                    raise ValueError(f"{source}: the first step needs a test name")
+                step = KeywordStep(source, keyword.strip(), target.strip(), value)
+                tests.setdefault(name, []).append(step)
+    return tests
+
+
+def _variable(match: re.Match[str]) -> str:
+    name = match.group(1)
+    if name not in os.environ:
+        raise ValueError(f"Environment variable not set: {name}")
+    return os.environ[name]
+
+
+def expand(text: str) -> str:
+    """Replace each ${NAME} with the environment variable NAME."""
+    return re.sub(r"\$\{([A-Za-z_]\w*)\}", _variable, text)
+
+
+def split_target(target: str) -> tuple[str, str]:
+    strategy, separator, value = target.partition("=")
+    if not separator:
+        raise ValueError(f"Target must be strategy=value: {target}")
+    return strategy, value

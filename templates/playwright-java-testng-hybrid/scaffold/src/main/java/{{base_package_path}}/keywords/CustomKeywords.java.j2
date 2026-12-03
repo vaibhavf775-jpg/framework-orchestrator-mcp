@@ -1,0 +1,15 @@
+package {{ base_package }}.keywords;
+
+import com.microsoft.playwright.Page;
+
+/** Project keywords that call page objects. */
+public final class CustomKeywords {
+
+    private CustomKeywords() {
+    }
+
+    /** Adds the project's keywords to {@code engine}. */
+    public static void register(KeywordEngine engine, Page page) {
+        // TODO(llm): e.g. engine.register("signIn", (target, value) -> new LoginPage(page).signIn(value));
+    }
+}

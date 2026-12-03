@@ -1,0 +1,13 @@
+from playwright.sync_api import Page
+
+from pages.base_page import BasePage
+
+
+# {{ spec_summary }}
+class {{ name }}(BasePage):
+    def __init__(self, page: Page) -> None:
+        super().__init__(page)
+        # TODO(llm): add locators, e.g. `self.<name> = page.get_by_role("button", name="Sign in")`
+
+    # ---- Actions ----
+    # TODO(llm): one method per user action; navigation methods return the next page object

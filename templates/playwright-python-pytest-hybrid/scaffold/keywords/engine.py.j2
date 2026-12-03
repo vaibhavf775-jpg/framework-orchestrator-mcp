@@ -1,0 +1,54 @@
+"""Runs keyword steps. Targets are written strategy=value."""
+
+from collections.abc import Callable
+from urllib.parse import urljoin
+
+from playwright.sync_api import Locator, Page, expect
+
+from keywords.keyword_file import KeywordStep, expand, split_target
+from utils import settings
+
+Keyword = Callable[[str, str], object]
+
+
+class KeywordEngine:
+    def __init__(self, page: Page) -> None:
+        self._page = page
+        self._keywords: dict[str, Keyword] = {
+            "open": lambda _, value: page.goto(urljoin(settings.BASE_URL, value)),
+            "click": lambda target, _: self._locator(target).click(),
+            "type": lambda target, value: self._locator(target).fill(value),
+            "verifyText": lambda target, value: expect(self._locator(target)).to_have_text(value),
+            "verifyVisible": lambda target, _: expect(self._locator(target)).to_be_visible(),
+            "verifyTitle": lambda _, value: expect(page).to_have_title(value),
+        }
+
+    def _locator(self, target: str) -> Locator:
+        strategy, value = split_target(target)
+        if strategy in ("id", "name"):
+            return self._page.locator(f'[{strategy}="{value}"]')
+        if strategy == "css":
+            return self._page.locator(value)
+        if strategy == "xpath":
+            return self._page.locator(f"xpath={value}")
+        if strategy == "testid":
+            return self._page.get_by_test_id(value)
+        if strategy == "label":
+            return self._page.get_by_label(value)
+        if strategy == "text":
+            return self._page.get_by_text(value)
+        raise ValueError(f"Unknown locator strategy: {target}")
+
+    def register(self, name: str, keyword: Keyword) -> None:
+        """Add a keyword, or replace one with the same name."""
+        self._keywords[name] = keyword
+
+    def run(self, steps: list[KeywordStep]) -> None:
+        """Run the steps in order; a failure names the CSV row."""
+        for step in steps:
+            if step.keyword not in self._keywords:
+                raise ValueError(f"{step.source}: unknown keyword '{step.keyword}'")
+            try:
+                self._keywords[step.keyword](expand(step.target), expand(step.value))
+            except Exception as error:
+                raise AssertionError(f"{step.source} ({step.keyword}): {error}") from error

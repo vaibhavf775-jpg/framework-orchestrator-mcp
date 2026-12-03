@@ -1,0 +1,8 @@
+"""Runtime settings. Override with environment variables; keep secrets out of this file."""
+
+import os
+
+BASE_URL = os.environ.get("BASE_URL", "{{ base_url }}")
+BROWSER = os.environ.get("BROWSER", "chrome")
+HEADLESS = os.environ.get("HEADLESS", "true").lower() != "false"
+TIMEOUT_SECONDS = float(os.environ.get("TIMEOUT_SECONDS", "10"))

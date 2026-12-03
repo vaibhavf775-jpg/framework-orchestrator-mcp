@@ -34,7 +34,11 @@ TIMEOUT_S = 300.0
 RAW_TAIL_BYTES = 2048
 MAX_ERRORS = 50
 _PY_SKIP = r"(^|[/\\])(\.venv|venv|\.git|node_modules|build|dist|target)([/\\]|$)"
-_BUILD_FILE_TOOLS: dict[str, BuildTool] = {"pom.xml": "maven", "package.json": "npm"}
+_BUILD_FILE_TOOLS: dict[str, BuildTool] = {
+    "pom.xml": "maven",
+    "package.json": "npm",
+    "pyproject.toml": "pip",
+}
 
 
 @dataclass(frozen=True)

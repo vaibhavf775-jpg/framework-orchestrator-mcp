@@ -1,0 +1,7 @@
+import type { WebDriver } from 'selenium-webdriver';
+import type { KeywordEngine } from './engine';
+
+/** Adds the project's keywords, which call page objects. */
+export function registerCustomKeywords(engine: KeywordEngine, driver: WebDriver): void {
+  // TODO(llm): e.g. engine.register('signIn', async (_target, value) => { await new LoginPage(driver).signIn(value); });
+}

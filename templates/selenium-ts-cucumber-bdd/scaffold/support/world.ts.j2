@@ -1,0 +1,43 @@
+import { After, Before, setDefaultTimeout, setWorldConstructor, Status, World } from '@cucumber/cucumber';
+import type { WebDriver } from 'selenium-webdriver';
+import { settings } from '../config/settings';
+import { createDriver } from './driver';
+
+setDefaultTimeout(60_000);
+
+/** Per-scenario state; steps reach it through `this`. */
+export class AppWorld extends World {
+  private current?: WebDriver;
+
+  get driver(): WebDriver {
+    if (!this.current) throw new Error('Driver is not started');
+    return this.current;
+  }
+
+  async start(): Promise<void> {
+    this.current = await createDriver();
+    await this.current.get(settings.baseUrl);
+  }
+
+  async stop(): Promise<void> {
+    await this.current?.quit();
+  }
+
+  async attachScreenshot(): Promise<void> {
+    if (this.current) this.attach(await this.current.takeScreenshot(), 'base64:image/png');
+  }
+}
+
+setWorldConstructor(AppWorld);
+
+Before(async function (this: AppWorld) {
+  await this.start();
+});
+
+After(async function (this: AppWorld, scenario) {
+  try {
+    if (scenario.result?.status === Status.FAILED) await this.attachScreenshot();
+  } finally {
+    await this.stop();
+  }
+});

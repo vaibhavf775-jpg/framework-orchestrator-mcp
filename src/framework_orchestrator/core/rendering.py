@@ -7,18 +7,25 @@ from typing import Any
 import jinja2
 from jinja2 import meta
 
+from framework_orchestrator.core.naming import snake_case
+
 # Derived variable -> the pack/user variable it is computed from.
-_DERIVED_FROM = {"base_package_path": "base_package", "name_camel": "name"}
+_DERIVED_FROM = {
+    "base_package_path": "base_package",
+    "name_camel": "name",
+    "name_snake": "name",
+}
 
 
 def derive_variables(variables: Mapping[str, Any]) -> dict[str, Any]:
-    """Add derived variables (never user-supplied): base_package_path, name_camel."""
+    """Add derived variables (never user-supplied): base_package_path, name_camel, name_snake."""
     result = dict(variables)
     if "base_package" in result:
         result["base_package_path"] = str(result["base_package"]).replace(".", "/")
     name = result.get("name")
     if name:
         result["name_camel"] = str(name)[0].lower() + str(name)[1:]
+        result["name_snake"] = snake_case(str(name))
     return result
 
 

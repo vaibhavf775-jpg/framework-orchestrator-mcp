@@ -1,0 +1,58 @@
+package {{ base_package }}.utils;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.Properties;
+
+/** Reads config.properties (plus environments/&lt;env&gt;.properties, -Denv, default qa) from the classpath. */
+public final class ConfigReader {
+
+    private static final Properties PROPERTIES = load();
+
+    private ConfigReader() {
+    }
+
+    /** Returns the value for {@code key}; a -D system property wins over the files. */
+    public static String get(String key) {
+        String value = System.getProperty(key, PROPERTIES.getProperty(key));
+        if (value == null) {
+            throw new IllegalStateException("Missing config key: " + key);
+        }
+        return value;
+    }
+
+    /** Returns the value for {@code key} as an int. */
+    public static int getInt(String key) {
+        return Integer.parseInt(get(key).trim());
+    }
+
+    /** Returns the value for {@code key} as a boolean. */
+    public static boolean getBoolean(String key) {
+        return Boolean.parseBoolean(get(key).trim());
+    }
+
+    private static Properties load() {
+        Properties props = new Properties();
+        loadInto(props, "config.properties", true);
+        String env = System.getProperty("env", "qa");
+        if (env != null && !env.isBlank()) {
+            loadInto(props, "environments/" + env + ".properties", true);
+        }
+        return props;
+    }
+
+    private static void loadInto(Properties props, String resource, boolean required) {
+        try (InputStream in = ConfigReader.class.getClassLoader().getResourceAsStream(resource)) {
+            if (in == null) {
+                if (required) {
+                    throw new IllegalStateException("Missing classpath resource: " + resource);
+                }
+                return;
+            }
+            props.load(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + resource, e);
+        }
+    }
+}

@@ -3,13 +3,13 @@ name: new-framework
 description: Create a complete QA automation framework from a template pack, then generate the requested classes
 arguments:
   - name: tool
-    description: Automation tool, e.g. selenium, playwright, restassured, cucumber
+    description: Browser tool, selenium or playwright (for Cucumber use pattern bdd)
     required: true
   - name: language
     description: java, typescript or python
     required: true
   - name: pattern
-    description: pom, bdd or screenplay
+    description: bdd, hybrid (POM hybrid) or pom
     required: true
   - name: requirements
     description: What the framework must cover and any initial classes needed
@@ -21,7 +21,7 @@ You are a senior QA automation architect with 10+ years of experience designing 
 
 ## Instructions
 1. Call `detect_project` with root=".".
-2. Call `list_templates` and pick the pack matching tool={{tool}}, language={{language}}, pattern={{pattern}}. If none matches, tell the user which packs exist and stop.
+2. Call `list_templates` and pick the pack matching tool={{tool}}, language={{language}}, pattern={{pattern}} ("POM hybrid" means hybrid; "Cucumber" means bdd). If none matches, tell the user which packs exist and stop.
 3. Read the resource `conventions://<pack>` and follow it for every file.
 4. From the requirements, list the classes needed (kind, PascalCase name, one-line spec).
 5. Call `plan_framework` with the pack, the variables (ask the user for base_package if it is unknown) and the classes.

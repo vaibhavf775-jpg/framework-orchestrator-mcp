@@ -1,0 +1,9 @@
+# {{ spec_summary }}
+from pytest_bdd import given, parsers, scenarios, then, when  # noqa: F401
+from selenium.webdriver.remote.webdriver import WebDriver  # noqa: F401
+
+scenarios("{{ name_snake.removesuffix('_steps') }}.feature")
+
+# TODO(llm): one function per step, e.g. @when(parsers.parse('I sign in as "{user}"')); take the
+# `driver` fixture and create page objects with it; assert only in @then steps; remove unused
+# imports and their noqa comments

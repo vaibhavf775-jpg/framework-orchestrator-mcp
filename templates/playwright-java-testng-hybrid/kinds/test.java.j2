@@ -1,0 +1,24 @@
+package {{ base_package }}.tests;
+
+import {{ base_package }}.base.BaseTest;
+import {{ base_package }}.utils.JsonData;
+import java.util.Map;
+import org.testng.Assert;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+
+/** {{ spec_summary }} */
+public class {{ name }} extends BaseTest {
+
+    // TODO(llm): point at this test's own file in src/test/resources/testdata
+    @DataProvider(name = "rows")
+    public Object[][] rows() {
+        return JsonData.rows("sample.json");
+    }
+
+    // TODO(llm): replace with real tests; create pages with page() and assert here, not in pages
+    @Test(enabled = false, dataProvider = "rows", description = "TODO(llm): <JIRA-KEY>: <AC summary>")
+    public void placeholder(Map<String, Object> row) {
+        Assert.fail("TODO(llm): implement " + row);
+    }
+}

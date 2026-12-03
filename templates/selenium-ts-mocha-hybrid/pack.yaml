@@ -1,0 +1,31 @@
+name: selenium-ts-mocha-hybrid
+display_name: Selenium + TypeScript + Mocha (POM hybrid, data-driven and keyword-driven)
+language: typescript
+test_tool: selenium
+runner: mocha
+pattern: hybrid
+build_tool: npm
+detect:
+  files: ["package.json"]
+  dependencies: ["selenium-webdriver", "mocha"]
+variables:
+  - {name: project_name, default: "qa-automation", required: true, pattern: '[a-z0-9][a-z0-9._-]*'}
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: typescript_version, default: "6.0.3", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: node_types_version, default: "24.19.4", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: selenium_version, default: "4.54.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: selenium_types_version, default: "4.35.7", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: mocha_version, default: "12.0.3", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: mocha_types_version, default: "10.0.10", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: tsx_version, default: "4.23.15", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.ts.j2, path: "pages/{{name}}.ts"}
+  test: {template: kinds/test.spec.ts.j2, path: "tests/{{name_camel}}.spec.ts"}
+  util: {template: kinds/util.ts.j2, path: "utils/{{name}}.ts"}
+  api_client: {template: kinds/api_client.ts.j2, path: "api/{{name}}.ts"}
+naming:
+  page_suffix: Page
+  test_suffix: Test
+  locator_field: camelCase
+  locator_style: by_field
+locator_priority: [id, testid, name, css, xpath]

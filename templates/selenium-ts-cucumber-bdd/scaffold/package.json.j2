@@ -1,0 +1,17 @@
+{
+  "name": "{{ project_name }}",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "cucumber-js",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "{{ cucumber_version }}",
+    "@types/node": "{{ node_types_version }}",
+    "@types/selenium-webdriver": "{{ selenium_types_version }}",
+    "selenium-webdriver": "{{ selenium_version }}",
+    "tsx": "{{ tsx_version }}",
+    "typescript": "{{ typescript_version }}"
+  }
+}
