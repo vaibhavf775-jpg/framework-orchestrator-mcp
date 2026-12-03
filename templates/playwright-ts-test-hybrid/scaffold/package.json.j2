@@ -1,0 +1,14 @@
+{
+  "name": "{{ project_name }}",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "{{ playwright_version }}",
+    "@types/node": "{{ node_types_version }}",
+    "typescript": "{{ typescript_version }}"
+  }
+}

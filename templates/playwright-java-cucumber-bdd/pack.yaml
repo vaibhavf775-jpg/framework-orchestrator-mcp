@@ -1,0 +1,30 @@
+name: playwright-java-cucumber-bdd
+display_name: Playwright + Java + Cucumber + TestNG (BDD with page objects)
+language: java
+test_tool: playwright
+runner: testng
+pattern: bdd
+build_tool: maven
+detect:
+  files: ["pom.xml"]
+  dependencies: ["com.microsoft.playwright:playwright", "org.testng:testng", "io.cucumber:cucumber-java"]
+variables:
+  - {name: base_package, default: "com.company.automation", required: true, pattern: '[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*'}
+  - {name: artifact_id, default: "qa-automation", pattern: '[A-Za-z0-9][A-Za-z0-9_.-]*'}
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: java_version, default: "21", pattern: '[0-9]{2}'}
+  - {name: playwright_version, default: "1.65.2", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: testng_version, default: "7.12.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: cucumber_version, default: "8.1.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: jackson_version, default: "2.23.0", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.java.j2, path: "src/main/java/{{base_package_path}}/pages/{{name}}.java"}
+  step: {template: kinds/step.java.j2, path: "src/test/java/{{base_package_path}}/steps/{{name}}.java"}
+  feature: {template: kinds/feature.feature.j2, path: "src/test/resources/features/{{name_camel}}.feature"}
+  util: {template: kinds/util.java.j2, path: "src/main/java/{{base_package_path}}/utils/{{name}}.java"}
+naming:
+  page_suffix: Page
+  test_suffix: Steps
+  locator_field: camelCase
+  locator_style: playwright_locator
+locator_priority: [role, label, testid, placeholder, text, id, name, css, xpath]

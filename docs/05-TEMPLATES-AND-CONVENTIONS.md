@@ -40,7 +40,7 @@ should match the priority written in `conventions/<pack>.md`. If it is omitted, 
 1. Templates render **compilable** code even with every `TODO(llm)` left in place.
 2. Mark where the host LLM fills content: `// TODO(llm): <what to write>`.
 3. No business logic in templates, only structure, imports, base-class wiring and lifecycle hooks.
-4. Derived variables come from `rendering.derive_variables` / `scaffolder.py`, never from the user: `base_package_path` (dots to slashes), `name_camel`, `conventions` (contents of `conventions/<pack>.md`).
+4. Derived variables come from `rendering.derive_variables` / `scaffolder.py`, never from the user: `base_package_path` (dots to slashes), `name_camel`, `name_snake`, `conventions` (contents of `conventions/<pack>.md`).
 6. `required: true` means the caller must supply the value (the default is only a suggestion). `pattern` is a full-match regex
    checked by `plan_framework`; give every variable that ends up in a path or build file one, so values like `../x` are refused.
 7. Shared template fragments go in `partials/` (outside `scaffold/`, so they are not rendered as files) and are pulled in
@@ -94,6 +94,11 @@ public class {{ name }} extends BasePage {
       and, for `add_locators`, a `LocatorEditor` registered in `core/locators.py`.
 
 ### Shipped packs
+Two plain POM packs are listed here; the 6 BDD and 6 hybrid packs are listed in `README.md`.
+Pattern `hybrid` = page objects + data-driven and keyword-driven (CSV) tests + environment files + shared helpers. `selenium-java-testng-hybrid`
+and `playwright-ts-test-hybrid` use the same libraries as a plain POM pack, so they are told apart by their
+`environments/qa.*` file: deleting it makes the project match the POM pack.
+
 | Pack | Detect | Kinds | Notes |
 |---|---|---|---|
 | `selenium-java-testng-pom` | `pom.xml` + selenium-java + testng | page, test, util, api_client | Full support, including `add_locators` |

@@ -1,0 +1,11 @@
+import { settings } from '../utils/settings';
+
+/** {{ spec_summary }} */
+export class {{ name }} {
+  protected async request(path: string, init: RequestInit = {}): Promise<Response> {
+    const signal = AbortSignal.timeout(30_000);
+    return fetch(new URL(path, settings.baseUrl), { signal, ...init });
+  }
+
+  // TODO(llm): one async method per endpoint; check response.ok and return a typed result
+}

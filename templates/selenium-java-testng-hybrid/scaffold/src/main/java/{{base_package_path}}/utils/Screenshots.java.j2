@@ -1,0 +1,23 @@
+package {{ base_package }}.utils;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Saves failure screenshots under target/screenshots. */
+public final class Screenshots {
+
+    private Screenshots() {
+    }
+
+    /** Writes {@code png} to a uniquely named file that starts with {@code name}. */
+    public static Path save(String name, byte[] png) {
+        try {
+            Path folder = Files.createDirectories(Path.of("target", "screenshots"));
+            return Files.write(folder.resolve(name + "-" + System.nanoTime() + ".png"), png);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot save screenshot " + name, e);
+        }
+    }
+}

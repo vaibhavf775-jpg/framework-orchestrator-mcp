@@ -1,0 +1,34 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { WebDriver } from 'selenium-webdriver';
+import { settings } from '../utils/settings';
+import { createDriver } from './driver';
+
+/** Call inside `describe`: one browser per test, with a screenshot on failure. */
+export function useDriver(): () => WebDriver {
+  let driver: WebDriver | undefined;
+
+  beforeEach(async () => {
+    driver = await createDriver();
+    await driver.get(settings.baseUrl);
+  });
+
+  afterEach(async function () {
+    try {
+      if (driver && this.currentTest?.state === 'failed') {
+        mkdirSync('reports', { recursive: true });
+        const name = this.currentTest.title.replace(/[^A-Za-z0-9]+/g, '-');
+        const file = join('reports', `${name}-${Date.now()}.png`);
+        writeFileSync(file, await driver.takeScreenshot(), 'base64');
+      }
+    } finally {
+      await driver?.quit();
+      driver = undefined;
+    }
+  });
+
+  return () => {
+    if (!driver) throw new Error('Driver is only available inside a test');
+    return driver;
+  };
+}

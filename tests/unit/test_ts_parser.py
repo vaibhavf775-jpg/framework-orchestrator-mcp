@@ -77,4 +77,4 @@ def test_source_registry() -> None:
     assert for_path("pages/LoginPage.ts") is ts
     assert for_path("src/LoginPage.java") is java
     assert for_path("types/global.d.ts") is None
-    assert for_path("app.py") is None
+    assert for_path("app.rb") is None

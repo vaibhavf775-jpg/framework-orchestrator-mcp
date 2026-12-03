@@ -1,0 +1,9 @@
+# {{ spec_summary }}
+from playwright.sync_api import Page, expect  # noqa: F401
+from pytest_bdd import given, parsers, scenarios, then, when  # noqa: F401
+
+scenarios("{{ name_snake.removesuffix('_steps') }}.feature")
+
+# TODO(llm): one function per step, e.g. @when(parsers.parse('I sign in as "{user}"')); take the
+# `app_page` fixture and create page objects with it; assert only in @then steps; remove unused
+# imports and their noqa comments

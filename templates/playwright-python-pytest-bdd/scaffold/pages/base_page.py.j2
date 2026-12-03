@@ -1,0 +1,28 @@
+"""Parent of every page object. Locators auto-wait; never add fixed sleeps."""
+
+from playwright.sync_api import Locator, Page
+
+
+class BasePage:
+    def __init__(self, page: Page) -> None:
+        self.page = page
+
+    def title(self) -> str:
+        """Current document title."""
+        return self.page.title()
+
+    def goto(self, path: str = "/") -> None:
+        """Navigate to a path relative to the base URL."""
+        self.page.goto(path)
+
+    def _click(self, locator: Locator) -> None:
+        locator.click()
+
+    def _fill(self, locator: Locator, value: str) -> None:
+        locator.fill(value)
+
+    def _text_of(self, locator: Locator) -> str:
+        return locator.inner_text().strip()
+
+    def _is_visible(self, locator: Locator) -> bool:
+        return locator.is_visible()

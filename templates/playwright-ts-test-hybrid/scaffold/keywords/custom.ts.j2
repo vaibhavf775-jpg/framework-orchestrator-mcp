@@ -1,0 +1,7 @@
+import type { Page } from '@playwright/test';
+import type { KeywordEngine } from './engine';
+
+/** Adds the project's keywords, which call page objects. */
+export function registerCustomKeywords(engine: KeywordEngine, page: Page): void {
+  // TODO(llm): e.g. engine.register('signIn', async (_target, value) => { await new LoginPage(page).signIn(value); });
+}

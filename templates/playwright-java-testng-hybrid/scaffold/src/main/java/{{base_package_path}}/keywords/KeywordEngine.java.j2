@@ -1,0 +1,73 @@
+package {{ base_package }}.keywords;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+import {{ base_package }}.utils.ConfigReader;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import java.net.URI;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Runs keyword steps. Targets are written strategy=value (id, name, css, xpath, testid, label or text). */
+public class KeywordEngine {
+
+    private final Map<String, Keyword> keywords = new HashMap<>();
+    private final Page page;
+
+    public KeywordEngine(Page page) {
+        this.page = page;
+        register("open", (target, value) -> page.navigate(URI.create(ConfigReader.get("base.url")).resolve(value).toString()));
+        register("click", (target, value) -> locator(target).click());
+        register("type", (target, value) -> locator(target).fill(value));
+        register("verifyText", (target, value) -> assertThat(locator(target)).hasText(value));
+        register("verifyVisible", (target, value) -> assertThat(locator(target)).isVisible());
+        register("verifyTitle", (target, value) -> assertThat(page).hasTitle(value));
+    }
+
+    /** Adds a keyword, or replaces one with the same name. */
+    public final void register(String name, Keyword keyword) {
+        keywords.put(name, keyword);
+    }
+
+    /** Runs the steps in order; a failure names the CSV row. */
+    public void run(List<KeywordStep> steps) {
+        for (KeywordStep step : steps) {
+            Keyword keyword = keywords.get(step.keyword);
+            if (keyword == null) {
+                throw new IllegalArgumentException(step.source + ": unknown keyword '" + step.keyword + "'");
+            }
+            try {
+                keyword.run(KeywordFile.expand(step.target), KeywordFile.expand(step.value));
+            } catch (RuntimeException | AssertionError e) {
+                throw new AssertionError(step.source + " (" + step.keyword + "): " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private Locator locator(String target) {
+        String[] parts = target.split("=", 2);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Target must be strategy=value: " + target);
+        }
+        switch (parts[0]) {
+            case "id":
+                return page.locator("[id=\"" + parts[1] + "\"]");
+            case "name":
+                return page.locator("[name=\"" + parts[1] + "\"]");
+            case "css":
+                return page.locator(parts[1]);
+            case "xpath":
+                return page.locator("xpath=" + parts[1]);
+            case "testid":
+                return page.getByTestId(parts[1]);
+            case "label":
+                return page.getByLabel(parts[1]);
+            case "text":
+                return page.getByText(parts[1]);
+            default:
+                throw new IllegalArgumentException("Unknown locator strategy: " + target);
+        }
+    }
+}

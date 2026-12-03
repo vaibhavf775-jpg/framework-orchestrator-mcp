@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from framework_orchestrator.core.detector import detect_project
 from framework_orchestrator.core.errors import ToolError
-from framework_orchestrator.core.locators import EDITORS
+from framework_orchestrator.core.locators import editor_for
 from framework_orchestrator.core.models import DataDirs, ErrorResult
 from framework_orchestrator.core.models.recorder import (
     RecordedPage,
@@ -47,7 +47,7 @@ def _pack_view(root: str | Path, dirs: DataDirs) -> tuple[str, PackView] | Error
             "NO_MATCHED_PACK", "No template pack matches this project; scaffold a framework first"
         ).to_result()
     pack = get_pack(dirs.templates, detected.matched_pack)
-    editor = EDITORS.get(pack.language) if pack else None
+    editor = editor_for(pack.language, pack.test_tool) if pack else None
     if pack is None or editor is None:
         return ToolError(
             "UNSUPPORTED_LANGUAGE", f"Recording is not supported for pack {detected.matched_pack}"

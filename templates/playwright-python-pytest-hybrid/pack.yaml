@@ -1,0 +1,26 @@
+name: playwright-python-pytest-hybrid
+display_name: Playwright + Python + pytest (POM hybrid, data-driven and keyword-driven)
+language: python
+test_tool: playwright
+runner: pytest
+pattern: hybrid
+build_tool: pip
+detect:
+  files: []
+  dependencies: ["pypi:pytest-playwright", "pypi:pytest"]
+variables:
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: pytest_version, default: "9.2.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: ruff_version, default: "0.17.6", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: pytest_playwright_version, default: "0.10.0", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.py.j2, path: "pages/{{name_snake}}.py"}
+  test: {template: kinds/test.py.j2, path: "tests/test_{{name_snake.removesuffix('_test')}}.py"}
+  util: {template: kinds/util.py.j2, path: "utils/{{name_snake}}.py"}
+  api_client: {template: kinds/api_client.py.j2, path: "api/{{name_snake}}.py"}
+naming:
+  page_suffix: Page
+  test_suffix: Test
+  locator_field: snake_case
+  locator_style: playwright_locator
+locator_priority: [role, label, testid, placeholder, text, id, name, css, xpath]

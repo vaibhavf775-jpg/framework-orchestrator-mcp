@@ -1,0 +1,15 @@
+package {{ base_package }}.keywords;
+
+import org.openqa.selenium.WebDriver;
+
+/** Project keywords that call page objects. */
+public final class CustomKeywords {
+
+    private CustomKeywords() {
+    }
+
+    /** Adds the project's keywords to {@code engine}. */
+    public static void register(KeywordEngine engine, WebDriver driver) {
+        // TODO(llm): e.g. engine.register("signIn", (target, value) -> new LoginPage(driver).signIn(value));
+    }
+}

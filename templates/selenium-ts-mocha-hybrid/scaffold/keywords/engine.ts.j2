@@ -1,0 +1,80 @@
+import { By, until, type WebDriver, type WebElement } from 'selenium-webdriver';
+import { settings } from '../utils/settings';
+import { expand, splitTarget, type KeywordStep } from './keywordFile';
+
+export type Keyword = (target: string, value: string) => Promise<void>;
+
+/** Targets are written strategy=value (id, name, css, xpath or testid). */
+function by(target: string): By {
+  const [strategy, value] = splitTarget(target);
+  switch (strategy) {
+    case 'id':
+      return By.id(value);
+    case 'name':
+      return By.name(value);
+    case 'css':
+      return By.css(value);
+    case 'xpath':
+      return By.xpath(value);
+    case 'testid':
+      return By.css(`[data-testid="${value}"]`);
+    default:
+      throw new Error(`Unknown locator strategy: ${target}`);
+  }
+}
+
+/** Runs keyword steps. */
+export class KeywordEngine {
+  private readonly keywords = new Map<string, Keyword>();
+
+  constructor(private readonly driver: WebDriver) {
+    this.register('open', async (_target, value) => {
+      await driver.get(new URL(value, settings.baseUrl).toString());
+    });
+    this.register('click', async (target) => {
+      const element = await this.visible(target);
+      await driver.wait(until.elementIsEnabled(element), settings.timeoutMs);
+      await element.click();
+    });
+    this.register('type', async (target, value) => {
+      const element = await this.visible(target);
+      await element.clear();
+      await element.sendKeys(value);
+    });
+    this.register('verifyText', async (target, value) => {
+      const element = await this.visible(target);
+      const message = `expected text '${value}'`;
+      await driver.wait(until.elementTextIs(element, value), settings.timeoutMs, message);
+    });
+    this.register('verifyVisible', async (target) => {
+      await this.visible(target);
+    });
+    this.register('verifyTitle', async (_target, value) => {
+      await driver.wait(until.titleIs(value), settings.timeoutMs, `expected title '${value}'`);
+    });
+  }
+
+  private async visible(target: string): Promise<WebElement> {
+    const element = await this.driver.wait(until.elementLocated(by(target)), settings.timeoutMs);
+    return this.driver.wait(until.elementIsVisible(element), settings.timeoutMs);
+  }
+
+  /** Adds a keyword, or replaces one with the same name. */
+  register(name: string, keyword: Keyword): void {
+    this.keywords.set(name, keyword);
+  }
+
+  /** Runs the steps in order; a failure names the CSV row. */
+  async run(steps: KeywordStep[]): Promise<void> {
+    for (const step of steps) {
+      const keyword = this.keywords.get(step.keyword);
+      if (!keyword) throw new Error(`${step.source}: unknown keyword '${step.keyword}'`);
+      try {
+        await keyword(expand(step.target), expand(step.value));
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`${step.source} (${step.keyword}): ${reason}`, { cause: error });
+      }
+    }
+  }
+}

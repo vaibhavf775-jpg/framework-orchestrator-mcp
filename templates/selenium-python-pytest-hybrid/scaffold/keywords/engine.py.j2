@@ -1,0 +1,74 @@
+"""Runs keyword steps. Targets are written strategy=value."""
+
+from collections.abc import Callable
+from urllib.parse import urljoin
+
+from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
+from selenium.webdriver.remote.webelement import WebElement
+from selenium.webdriver.support import expected_conditions as ec
+from selenium.webdriver.support.ui import WebDriverWait
+
+from keywords.keyword_file import KeywordStep, expand, split_target
+from utils import settings
+
+Keyword = Callable[[str, str], object]
+_BY = {"id": By.ID, "name": By.NAME, "css": By.CSS_SELECTOR, "xpath": By.XPATH}
+
+
+def _locator(target: str) -> tuple[str, str]:
+    strategy, value = split_target(target)
+    if strategy == "testid":
+        return By.CSS_SELECTOR, f'[data-testid="{value}"]'
+    if strategy not in _BY:
+        raise ValueError(f"Unknown locator strategy: {target}")
+    return _BY[strategy], value
+
+
+class KeywordEngine:
+    def __init__(self, driver: WebDriver) -> None:
+        self._driver = driver
+        self._wait = WebDriverWait(driver, settings.TIMEOUT_SECONDS)
+        self._keywords: dict[str, Keyword] = {
+            "open": lambda _, value: driver.get(urljoin(settings.BASE_URL, value)),
+            "click": lambda target, _: self._click(target),
+            "type": self._type,
+            "verifyText": self._verify_text,
+            "verifyVisible": lambda target, _: self._visible(target),
+            "verifyTitle": self._verify_title,
+        }
+
+    def _visible(self, target: str) -> WebElement:
+        return self._wait.until(ec.visibility_of_element_located(_locator(target)))
+
+    def _click(self, target: str) -> None:
+        self._wait.until(ec.element_to_be_clickable(_locator(target))).click()
+
+    def _type(self, target: str, value: str) -> None:
+        element = self._visible(target)
+        element.clear()
+        element.send_keys(value)
+
+    def _verify_text(self, target: str, value: str) -> None:
+        locator = _locator(target)
+        self._wait.until(
+            lambda driver: driver.find_element(*locator).text == value,
+            f"expected text '{value}'",
+        )
+
+    def _verify_title(self, _target: str, value: str) -> None:
+        self._wait.until(ec.title_is(value), f"expected title '{value}'")
+
+    def register(self, name: str, keyword: Keyword) -> None:
+        """Add a keyword, or replace one with the same name."""
+        self._keywords[name] = keyword
+
+    def run(self, steps: list[KeywordStep]) -> None:
+        """Run the steps in order; a failure names the CSV row."""
+        for step in steps:
+            if step.keyword not in self._keywords:
+                raise ValueError(f"{step.source}: unknown keyword '{step.keyword}'")
+            try:
+                self._keywords[step.keyword](expand(step.target), expand(step.value))
+            except Exception as error:
+                raise AssertionError(f"{step.source} ({step.keyword}): {error}") from error

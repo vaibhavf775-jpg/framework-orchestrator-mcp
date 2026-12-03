@@ -14,6 +14,7 @@ from framework_orchestrator.core.models.recorder import (
     RecordedPage,
     RecordedStep,
 )
+from framework_orchestrator.core.naming import snake_case
 from framework_orchestrator.core.recorder.elements import (
     element_type,
     is_dynamic,
@@ -82,6 +83,8 @@ def _element(page: _Page, event: RawEvent, view: PackView) -> str:
     """Name of the page element this event used, adding it on first use."""
     best, alternatives = rank_locators(event.element, view.priority, view.editor)
     name = locator_name(event.element)
+    if view.editor.snake_names:
+        name = snake_case(name)
     key = (best.strategy, best.value, best.accessible_name) if best else name
     if key in page.by_key:
         return page.by_key[key]

@@ -30,6 +30,11 @@ framework-orchestrator/
 │       ├── locators.py              # add_locators: language-independent validation + dedupe, picks an editor
 │       ├── locator_rules.py         # Locator validation, value normalisation, LocatorEditor contract
 │       ├── java_edit.py             # Java locator editor (By / @FindBy fields)
+│       ├── java_pw_edit.py          # Java locator editor (Playwright Locator fields)
+│       ├── python_edit.py           # Python locator editors (Selenium and Playwright)
+│       ├── ts_by_edit.py            # TypeScript locator editor (Selenium By fields)
+│       ├── playwright_rules.py      # Playwright selectors and dedupe keys shared by editors
+│       ├── naming.py                # snake_case
 │       ├── ts_edit.py               # TypeScript locator editor (Playwright Locator members)
 │       ├── source_lines.py          # Line-based insertion helpers (marker, indent, newline-safe)
 │       ├── writer.py                # write_file: safe, root-scoped, no-overwrite
@@ -51,6 +56,9 @@ framework-orchestrator/
 │           ├── sources.py           # Language registry: parser per language / file suffix
 │           ├── java_parser.py       # javalang wrapper: classes, fields, @FindBy, By.* locators
 │           ├── build_output.py      # Maven/javac/tsc/compileall/ruff output -> structured errors
+│           ├── java_locators.py     # javalang: Playwright Locator fields
+│           ├── python_parser.py     # ast: Python classes, method signatures
+│           ├── python_locators.py   # ast: locators of a Python page class
 │           ├── ts_parser.py         # tree-sitter wrapper for TypeScript: classes, method signatures
 │           ├── ts_locators.py       # tree-sitter: Playwright locator members of a TS page class
 │           └── python_parser.py     # (future) ast wrapper for pytest/Selenium Python

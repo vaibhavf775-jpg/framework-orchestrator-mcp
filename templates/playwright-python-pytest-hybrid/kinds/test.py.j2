@@ -1,0 +1,13 @@
+import pytest
+
+from utils.data_reader import read_rows
+
+
+# {{ spec_summary }}
+class {{ name }}:
+    # TODO(llm): point at this test's own file in testdata/ and replace the placeholder; take the
+    # `app_page` fixture and create page objects with it; assert here, not in pages
+    @pytest.mark.skip(reason="TODO(llm): implement")
+    @pytest.mark.parametrize("row", read_rows("sample.json"))
+    def test_placeholder(self, row: dict[str, str]) -> None:
+        raise NotImplementedError(row)

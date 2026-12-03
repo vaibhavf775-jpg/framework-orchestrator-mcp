@@ -1,0 +1,8 @@
+package {{ base_package }}.keywords;
+
+/** What a keyword does with a row's target and value. */
+@FunctionalInterface
+public interface Keyword {
+
+    void run(String target, String value);
+}

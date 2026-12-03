@@ -1,0 +1,26 @@
+package {{ base_package }}.api;
+
+import {{ base_package }}.utils.ConfigReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.time.Duration;
+
+/** {{ spec_summary }} */
+public class {{ name }} {
+
+    private final HttpClient http;
+    private final URI baseUri;
+
+    public {{ name }}() {
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build();
+        this.baseUri = URI.create(ConfigReader.get("base.url"));
+    }
+
+    /** Starts a request builder for {@code path} relative to base.url. */
+    protected HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(baseUri.resolve(path)).timeout(Duration.ofSeconds(30));
+    }
+
+    // TODO(llm): add one public method per endpoint; send with http.send(...) and return a typed result
+}

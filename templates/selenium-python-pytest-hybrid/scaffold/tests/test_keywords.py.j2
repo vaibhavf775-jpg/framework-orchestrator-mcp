@@ -1,0 +1,17 @@
+"""Runs every test in testdata/keywords/*.csv."""
+
+import pytest
+from selenium.webdriver.remote.webdriver import WebDriver
+
+from keywords.custom import register_custom_keywords
+from keywords.engine import KeywordEngine
+from keywords.keyword_file import KeywordStep, load_keyword_tests
+
+_TESTS = load_keyword_tests()
+
+
+@pytest.mark.parametrize("steps", list(_TESTS.values()), ids=list(_TESTS))
+def test_keywords(driver: WebDriver, steps: list[KeywordStep]) -> None:
+    engine = KeywordEngine(driver)
+    register_custom_keywords(engine, driver)
+    engine.run(steps)

@@ -1,0 +1,17 @@
+import { registerCustomKeywords } from '../keywords/custom';
+import { KeywordEngine } from '../keywords/engine';
+import { loadKeywordTests } from '../keywords/keywordFile';
+import { useDriver } from '../support/session';
+
+/** Runs every test in testdata/keywords/*.csv. */
+describe('Keyword tests', () => {
+  const driver = useDriver();
+
+  for (const { name, steps } of loadKeywordTests()) {
+    it(name, async () => {
+      const engine = new KeywordEngine(driver());
+      registerCustomKeywords(engine, driver());
+      await engine.run(steps);
+    });
+  }
+});

@@ -173,18 +173,19 @@ def add_locators(
 ) -> dict[str, Any]:
     """Insert only new, unique locators into an existing page class (Locator Agent).
 
-    Call when: a Java (Selenium) or TypeScript (Playwright) page class exists and you chose
-        locators for new elements, e.g. from HTML. Send them all; the server deduplicates.
+    Call when: a Java, TypeScript or Python page class (Selenium or Playwright) exists and you
+        chose locators for new elements, e.g. from HTML. Send them all; the server deduplicates.
     Do NOT call when: the page class does not exist yet (generate_class), or to change or
         remove existing locators (edit the file and write_file).
     Args: page_class_path: path relative to root, e.g. pages/LoginPage.ts. locators: [{name
-        (camelCase + element suffix, e.g. signInButton), strategy, value, accessible_name?}];
+        (camelCase + element suffix, e.g. signInButton; Python gets
+        sign_in_button), strategy, value, accessible_name?}];
         strategy: id | css | xpath | name | testid (data-testid value), plus role | label |
-        placeholder | text for TypeScript; accessible_name: role's name option ("Sign in").
+        placeholder | text for Playwright; accessible_name: role's name option ("Sign in").
         root: absolute path of the user's workspace folder. dry_run: write nothing.
     Returns: status ("ok" | "partial": some entries rejected | "error"); page_class_path;
-        dry_run; style (Java "by" | "findby"; TS "constructor" | "initializer", matching the
-        class); added; skipped_duplicates [{name, reason: name_exists | value_exists,
+        dry_run; style (Selenium "by" | "findby"; Playwright "constructor" | "initializer",
+        matching the class); added; skipped_duplicates [{name, reason: name_exists | value_exists,
         existing}]; renamed [{requested, name}]; errors: rejected entries with code
         BRITTLE_LOCATOR, INVALID_NAME, INVALID_STRATEGY or INVALID_LOCATOR. Tool failures:
         ROOT_NOT_FOUND, OUTSIDE_ROOT, FILE_NOT_FOUND, UNSUPPORTED_FILE, PARSE_ERROR,

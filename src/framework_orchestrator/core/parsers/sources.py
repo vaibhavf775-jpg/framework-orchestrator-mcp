@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from framework_orchestrator.core.models import ClassInfo, Language
-from framework_orchestrator.core.parsers import java_parser, ts_parser
+from framework_orchestrator.core.parsers import java_parser, python_parser, ts_parser
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,13 @@ LANGUAGES: tuple[SourceLanguage, ...] = (
         excluded_suffixes=(".d.ts",),
         parse_source=ts_parser.parse_ts_source,
         method_signatures=ts_parser.method_signatures,
+    ),
+    SourceLanguage(
+        language="python",
+        suffixes=(".py",),
+        excluded_suffixes=(),
+        parse_source=python_parser.parse_python_source,
+        method_signatures=python_parser.method_signatures,
     ),
 )
 

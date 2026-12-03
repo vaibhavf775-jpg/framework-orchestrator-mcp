@@ -15,6 +15,7 @@ from framework_orchestrator.core.parsers.ts_locators import (
     expression_key_of,
     outline_ts_class,
 )
+from framework_orchestrator.core.playwright_rules import PLAYWRIGHT_STRATEGIES, selector_for
 from framework_orchestrator.core.source_lines import (
     apply_insertions,
     indent_of,
@@ -34,19 +35,6 @@ def _ts_string(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def _css_attribute(attr: str, value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'[{attr}="{escaped}"]'
-
-
-def _is_css_identifier(value: str) -> bool:
-    return (
-        value.isascii()
-        and (value[:1].isalpha() or value[:1] == "_")
-        and all(c.isalnum() or c in "-_" for c in value)
-    )
-
-
 def render_expression(req: LocatorRequest, page: str) -> str:
     """Playwright locator expression for a request, on receiver `page`."""
     s, v = req.strategy, req.value
@@ -55,12 +43,7 @@ def render_expression(req: LocatorRequest, page: str) -> str:
     if s == "role":
         options = f", {{ name: {_ts_string(req.accessible_name)} }}" if req.accessible_name else ""
         return f"{page}.getByRole({_ts_string(v)}{options})"
-    selector = {
-        "id": f"#{v}" if _is_css_identifier(v) else _css_attribute("id", v),
-        "name": _css_attribute("name", v),
-        "xpath": f"xpath={v}",
-    }.get(s, v)
-    return f"{page}.locator({_ts_string(selector)})"
+    return f"{page}.locator({_ts_string(selector_for(req))})"
 
 
 def ts_style(outline: TsClassOutline) -> LocatorStyle:
@@ -121,10 +104,9 @@ class TsLocatorEditor:
     """LocatorEditor for Playwright TypeScript page classes."""
 
     language = "typescript"
-    strategies: tuple[str, ...] = (
-        "id", "css", "xpath", "name", "testid", "role", "label", "placeholder", "text",
-    )  # fmt: skip
+    strategies: tuple[str, ...] = PLAYWRIGHT_STRATEGIES
     reserved = _RESERVED
+    snake_names = False
 
     def outline(self, source: str, class_name: str) -> PageOutline | None:
         native = outline_ts_class(source, class_name)

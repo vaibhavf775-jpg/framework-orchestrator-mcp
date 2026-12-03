@@ -16,7 +16,7 @@ class JavaParseError(SourceParseError):
     """Source could not be parsed as Java."""
 
 
-def _simple_type_name(ref: Any) -> str | None:
+def simple_type_name(ref: Any) -> str | None:
     """Return the last segment of a (possibly qualified) javalang ReferenceType."""
     if ref is None:
         return None
@@ -36,7 +36,7 @@ def parse_java_source(source: str, path: str) -> list[ClassInfo]:
     for decl in tree.types:
         if not isinstance(decl, javalang.tree.ClassDeclaration):
             continue
-        extends = _simple_type_name(decl.extends)
+        extends = simple_type_name(decl.extends)
         classes.append(
             ClassInfo(
                 name=decl.name,
@@ -136,10 +136,10 @@ def _unescape(raw: str) -> str:
     return "".join(out)
 
 
-def _string_value(node: Any) -> str | None:
+def string_value(node: Any) -> str | None:
     """Value of a string literal or a `+` concatenation of literals; None otherwise."""
     if isinstance(node, javalang.tree.BinaryOperation) and node.operator == "+":
-        left, right = _string_value(node.operandl), _string_value(node.operandr)
+        left, right = string_value(node.operandl), string_value(node.operandr)
         return None if left is None or right is None else left + right
     if isinstance(node, javalang.tree.Literal) and str(node.value).startswith('"'):
         return _unescape(str(node.value)[1:-1])
@@ -148,11 +148,11 @@ def _string_value(node: Any) -> str | None:
 
 def _by_locator(field: Any) -> tuple[str, str | None] | None:
     """(strategy, value) of a `By x = By.<method>("...")` field; None if the field is not a By."""
-    if _simple_type_name(field.type) != "By":
+    if simple_type_name(field.type) != "By":
         return None
     init = field.declarators[0].initializer
     if isinstance(init, javalang.tree.MethodInvocation) and str(init.qualifier).endswith("By"):
-        value = _string_value(init.arguments[0]) if len(init.arguments) == 1 else None
+        value = string_value(init.arguments[0]) if len(init.arguments) == 1 else None
         member = str(init.member)
         return _BY_METHODS.get(member, member), value
     return "unknown", None
@@ -166,15 +166,15 @@ def _findby_locator(field: Any) -> tuple[str, str | None] | None:
     values = {p.name: p.value for p in ann.element} if isinstance(ann.element, list) else {}
     for key in _FINDBY_KEYS:
         if key in values:
-            return key, _string_value(values[key])
+            return key, string_value(values[key])
     how = values.get("how")
     if isinstance(how, javalang.tree.MemberReference) and "using" in values:
         member = str(how.member)
-        return _HOW.get(member, member.lower()), _string_value(values["using"])
+        return _HOW.get(member, member.lower()), string_value(values["using"])
     return "unknown", None
 
 
-def _end_line(tokens: list[Any], line: int, column: int) -> int:
+def end_line(tokens: list[Any], line: int, column: int) -> int:
     """Line of the first `;` outside brackets at or after (line, column)."""
     depth = 0
     for tok in tokens:
@@ -196,7 +196,7 @@ def _field_locators(field: Any, tokens: list[Any]) -> list[LocatorInfo]:
         return []
     pos = field.position
     start = min([pos.line] + [a.position.line for a in field.annotations if a.position])
-    end = _end_line(tokens, pos.line, pos.column)
+    end = end_line(tokens, pos.line, pos.column)
     return [
         LocatorInfo(
             name=d.name, strategy=parsed[0], value=parsed[1], line=start, end_line=end, style=style
@@ -215,7 +215,7 @@ def _body_brace(tokens: list[Any], decl: Any) -> tuple[int, bool]:
     return int(brace.position.line), inline
 
 
-def _parse_with_tokens(source: str, label: str | None) -> tuple[Any, list[Any]]:
+def parse_with_tokens(source: str, label: str | None) -> tuple[Any, list[Any]]:
     try:
         return javalang.parse.parse(source), list(javalang.tokenizer.tokenize(source))
     except Exception as exc:  # javalang raises several unrelated exception types
@@ -225,7 +225,7 @@ def _parse_with_tokens(source: str, label: str | None) -> tuple[Any, list[Any]]:
 def outline_class(source: str, class_name: str | None = None) -> ClassOutline | None:
     """Outline top-level class `class_name` (the first class when there is no match), or None
     if the source declares no class. Raises JavaParseError on invalid source."""
-    tree, tokens = _parse_with_tokens(source, class_name)
+    tree, tokens = parse_with_tokens(source, class_name)
     classes = [t for t in tree.types if isinstance(t, javalang.tree.ClassDeclaration)]
     decl = next((c for c in classes if c.name == class_name), classes[0] if classes else None)
     if decl is None:
@@ -240,8 +240,8 @@ def outline_class(source: str, class_name: str | None = None) -> ClassOutline | 
         field_names=[d.name for f in decl.fields for d in f.declarators],
         locators=[loc for f in decl.fields for loc in _field_locators(f, tokens)],
         imports=[i.path + (".*" if i.wildcard else "") for i in tree.imports],
-        imports_end_line=_end_line(tokens, *last_import.position) if last_import else None,
+        imports_end_line=end_line(tokens, *last_import.position) if last_import else None,
         package_end_line=(
-            _end_line(tokens, *package.position) if package and package.position else None
+            end_line(tokens, *package.position) if package and package.position else None
         ),
     )

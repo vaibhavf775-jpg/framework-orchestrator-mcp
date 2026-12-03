@@ -345,6 +345,39 @@ says "done" the assistant creates or extends the page classes and `validate` pas
 
 ---
 
+## Phase 8: BDD and POM hybrid packs
+
+```markdown
+## Role
+You are a senior test automation engineer and Python engineer.
+
+## Instructions
+1. Add Python parsing and locator editors for Selenium Python, Playwright Python, Selenium TypeScript and Playwright Java.
+2. Read Python dependencies in core/build_files.py; add runners `cucumber`, `mocha` and pattern `hybrid`.
+3. Add a BDD pack and a hybrid pack for {selenium, playwright} x {java, typescript, python}, with conventions.
+4. Test that every pack scaffolds, is detected again, generates every kind, builds, and runs in a browser.
+
+## Context
+- Packs stay data-only. Core changes are limited to the languages and editors that were missing.
+
+## Example
+detect_project on a scaffolded selenium-python-pytest-bdd project returns that pack and pattern="bdd".
+
+## Parameters
+- MUST: the two plain POM packs keep working unchanged
+- MUST: skeletons compile with every TODO(llm) left in place
+
+## Output
+- 12 packs, 12 conventions files, editors, tests, updated docs
+
+## Tone
+Concise.
+```
+
+**Done when:** `FO_RUN_STACKS=1 uv run pytest tests/integration/test_stacks_real.py` passes.
+
+---
+
 ## Ad-hoc prompt template (bug fixes / small features)
 
 ```markdown

@@ -1,7 +1,10 @@
-"""Read build files (pom.xml via lxml, package.json via json) into a BuildInfo model."""
+"""Read build files (pom.xml, package.json, pyproject.toml, requirements) into a BuildInfo."""
 
 import json
+import re
+import tomllib
 from pathlib import Path
+from typing import Any
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -71,6 +74,45 @@ def _read_package_json(root: Path) -> BuildInfo:
     return BuildInfo(build_tool="npm", language=language, dependencies=sorted(deps))
 
 
+_REQUIREMENT = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+
+
+def _read_pyproject(root: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BuildFileError("pyproject.toml", str(exc)) from exc
+
+
+def _table(value: object) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _pyproject_requirements(data: dict[str, Any]) -> list[object]:
+    """Raw requirement entries: PEP 621, dependency groups and Poetry tables."""
+    project, poetry = _table(data.get("project")), _table(_table(data.get("tool")).get("poetry"))
+    lists = [project.get("dependencies"), *_table(data.get("dependency-groups")).values()]
+    lists += _table(project.get("optional-dependencies")).values()
+    tables = [poetry, *_table(poetry.get("group")).values()]
+    lists += [list(_table(_table(t).get("dependencies"))) for t in tables]
+    return [entry for entries in lists if isinstance(entries, list) for entry in entries]
+
+
+def _python_dependencies(root: Path) -> list[str]:
+    """Dependencies as `pypi:<normalised name>`."""
+    entries: list[object] = []
+    if (root / "pyproject.toml").is_file():
+        entries += _pyproject_requirements(_read_pyproject(root))
+    for file in sorted(root.glob("requirements*.txt")):
+        entries += file.read_text(encoding="utf-8", errors="replace").splitlines()
+    names: set[str] = set()
+    for entry in entries:
+        match = _REQUIREMENT.match(entry) if isinstance(entry, str) else None
+        if match:
+            names.add("pypi:" + re.sub(r"[-_.]+", "-", match.group(1)).lower())
+    return sorted(names)
+
+
 def read_build_info(root: Path) -> BuildInfo:
     """Identify the build tool in `root` and extract dependency coordinates where supported."""
     if (root / "pom.xml").is_file():
@@ -81,5 +123,6 @@ def read_build_info(root: Path) -> BuildInfo:
         return _read_package_json(root)
     if (root / "pyproject.toml").is_file() or (root / "requirements.txt").is_file():
         tool: BuildTool = "uv" if (root / "uv.lock").is_file() else "pip"
-        return BuildInfo(build_tool=tool, language="python")
+        deps = _python_dependencies(root)
+        return BuildInfo(build_tool=tool, language="python", dependencies=deps)
     return BuildInfo()

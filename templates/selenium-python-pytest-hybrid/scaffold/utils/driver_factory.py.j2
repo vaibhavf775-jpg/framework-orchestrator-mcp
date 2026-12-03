@@ -1,0 +1,26 @@
+"""Starts browsers. Drivers are resolved by Selenium Manager."""
+
+from selenium import webdriver
+from selenium.webdriver.remote.webdriver import WebDriver
+
+from utils import settings
+
+
+def create_driver() -> WebDriver:
+    """Start the configured browser."""
+    if settings.BROWSER == "chrome":
+        chrome = webdriver.ChromeOptions()
+        if settings.HEADLESS:
+            chrome.add_argument("--headless=new")
+        return webdriver.Chrome(options=chrome)
+    if settings.BROWSER == "edge":
+        edge = webdriver.EdgeOptions()
+        if settings.HEADLESS:
+            edge.add_argument("--headless=new")
+        return webdriver.Edge(options=edge)
+    if settings.BROWSER == "firefox":
+        firefox = webdriver.FirefoxOptions()
+        if settings.HEADLESS:
+            firefox.add_argument("-headless")
+        return webdriver.Firefox(options=firefox)
+    raise ValueError(f"Unsupported browser: {settings.BROWSER}")

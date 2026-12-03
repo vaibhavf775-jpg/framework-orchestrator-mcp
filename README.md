@@ -21,6 +21,23 @@ You: "Create a Playwright TypeScript framework with a LoginPage and a login test
 | `selenium-java-testng-pom` | Selenium 4 + Java 21 + TestNG + Maven, Page Object Model | page, test, util, api_client | `By` fields or `@FindBy` |
 | `playwright-ts-test-pom` | Playwright Test + TypeScript + npm, Page Object Model with fixtures | page, test | `getByRole` / `getByLabel` / `getByTestId` ... |
 
+BDD packs (feature files + step definitions + page objects; kinds: page, step, feature, util):
+
+| | Java (Cucumber + TestNG) | TypeScript (Cucumber) | Python (pytest-bdd) |
+|---|---|---|---|
+| Selenium | `selenium-java-cucumber-bdd` | `selenium-ts-cucumber-bdd` | `selenium-python-pytest-bdd` |
+| Playwright | `playwright-java-cucumber-bdd` | `playwright-ts-cucumber-bdd` | `playwright-python-pytest-bdd` |
+
+POM hybrid packs (page objects + data-driven and keyword-driven (CSV) tests + environment files + shared helpers + failure screenshots;
+kinds: page, test, util, api_client):
+
+| | Java (TestNG) | TypeScript | Python (pytest) |
+|---|---|---|---|
+| Selenium | `selenium-java-testng-hybrid` | `selenium-ts-mocha-hybrid` | `selenium-python-pytest-hybrid` |
+| Playwright | `playwright-java-testng-hybrid` | `playwright-ts-test-hybrid` | `playwright-python-pytest-hybrid` |
+
+`add_locators` works for every pack.
+
 New stacks are added as data (a template pack plus a conventions file), not code. See
 [Adding a stack](#adding-a-stack).
 
@@ -28,7 +45,7 @@ New stacks are added as data (a template pack plus a conventions file), not code
 
 | Tool | What it does | Writes? |
 |---|---|---|
-| `detect_project` | Detects language, build tool, test tool, runner, pattern, base package, matching pack and existing classes (javalang for Java, tree-sitter for TypeScript) | No |
+| `detect_project` | Detects language, build tool, test tool, runner, pattern, base package, matching pack and existing classes (javalang for Java, tree-sitter for TypeScript, `ast` for Python) | No |
 | `list_templates` | Lists template packs and their variables | No |
 | `plan_framework` | Builds a manifest of every file it would create (`new` / `exists`) for you to approve | No |
 | `scaffold_framework` | Renders the approved manifest (build file, base classes, config, agent instructions) and skips existing files | Yes |
@@ -143,6 +160,9 @@ uv run pytest -q           # unit + MCP stdio integration tests
 
 # Optional: scaffold the Playwright pack, add locators, npm install and type-check it for real
 FO_RUN_NPM=1 uv run pytest -q tests/integration/test_playwright_tsc.py
+
+# Optional: build all 12 BDD / hybrid packs and run a browser test in each (slow)
+FO_RUN_STACKS=1 uv run pytest -q tests/integration/test_stacks_real.py
 ```
 
 Project rules for contributors (human or AI) are in [CLAUDE.md](CLAUDE.md): no LLM clients in the server, every
@@ -155,7 +175,7 @@ source code, functions under 40 lines and modules under 300.
 src/framework_orchestrator/
   server.py            MCP registration only (tools, prompts, resources); server_*.py split out prompts and recorder
   core/                detector, planner, scaffolder, generator, locators, writer, validator, ...
-  core/parsers/        javalang (Java), tree-sitter (TypeScript), build-output parsers
+  core/parsers/        javalang (Java), tree-sitter (TypeScript), ast (Python), build-output parsers
   core/recorder/       browser recorder: session thread, Playwright driver, inject.js, ranking and grouping
 templates/<pack>/      pack.yaml + scaffold/ + kinds/ Jinja2 templates (StrictUndefined)
 conventions/<pack>.md  house style, served as conventions://<pack> and copied into generated projects
@@ -183,7 +203,7 @@ Details: [docs/05-TEMPLATES-AND-CONVENTIONS.md](docs/05-TEMPLATES-AND-CONVENTION
 | [03-RICE-POT-STANDARD](docs/03-RICE-POT-STANDARD.md) | Mandatory prompt format: Role, Instructions, Context, Example, Parameters, Output, Tone |
 | [04-MCP-TOOLS-SPEC](docs/04-MCP-TOOLS-SPEC.md) | Contract for every tool, prompt and resource |
 | [05-TEMPLATES-AND-CONVENTIONS](docs/05-TEMPLATES-AND-CONVENTIONS.md) | Template packs, variables and conventions files |
-| [06-IMPLEMENTATION-PLAN](docs/06-IMPLEMENTATION-PLAN.md) | The phased build plan (phases 0 to 6) with their prompts |
+| [06-IMPLEMENTATION-PLAN](docs/06-IMPLEMENTATION-PLAN.md) | The phased build plan (phases 0 to 8) with their prompts |
 | [07-TESTING-AND-VALIDATION](docs/07-TESTING-AND-VALIDATION.md) | Test strategy and done criteria |
 
 ## License

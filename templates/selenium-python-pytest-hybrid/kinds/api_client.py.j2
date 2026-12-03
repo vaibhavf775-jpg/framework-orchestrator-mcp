@@ -1,0 +1,19 @@
+import json
+from typing import Any
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+
+from utils import settings
+
+
+# {{ spec_summary }}
+class {{ name }}:
+    def _request(self, method: str, path: str, body: Any = None) -> Any:
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Content-Type": "application/json"}
+        url = urljoin(settings.BASE_URL, path)
+        request = Request(url, data=data, headers=headers, method=method)
+        with urlopen(request, timeout=30) as response:
+            return json.loads(response.read() or b"null")
+
+    # TODO(llm): one public method per endpoint; return a typed result

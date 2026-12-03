@@ -1,0 +1,17 @@
+"""Runs every test in testdata/keywords/*.csv."""
+
+import pytest
+from playwright.sync_api import Page
+
+from keywords.custom import register_custom_keywords
+from keywords.engine import KeywordEngine
+from keywords.keyword_file import KeywordStep, load_keyword_tests
+
+_TESTS = load_keyword_tests()
+
+
+@pytest.mark.parametrize("steps", list(_TESTS.values()), ids=list(_TESTS))
+def test_keywords(app_page: Page, steps: list[KeywordStep]) -> None:
+    engine = KeywordEngine(app_page)
+    register_custom_keywords(engine, app_page)
+    engine.run(steps)

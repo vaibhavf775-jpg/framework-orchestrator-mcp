@@ -1,0 +1,116 @@
+package {{ base_package }}.keywords;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Reads keyword CSV files (test,keyword,target,value). A blank test continues the one above. */
+public final class KeywordFile {
+
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)\\}");
+
+    private KeywordFile() {
+    }
+
+    /** Returns test name to steps for every *.csv file in {@code folder}. */
+    public static Map<String, List<KeywordStep>> load(Path folder) {
+        Map<String, List<KeywordStep>> tests = new LinkedHashMap<>();
+        for (Path file : csvFiles(folder)) {
+            List<List<String>> rows = read(file);
+            String test = "";
+            for (int i = 1; i < rows.size(); i++) {
+                List<String> row = rows.get(i);
+                String source = file.getFileName() + " row " + (i + 1);
+                if (String.join("", row).isBlank()) {
+                    continue;
+                }
+                if (!cell(row, 0).isBlank()) {
+                    test = file.getFileName() + ": " + cell(row, 0).trim();
+                }
+                if (test.isEmpty()) {
+                    throw new IllegalStateException(source + ": the first step needs a test name");
+                }
+                KeywordStep step = new KeywordStep(source, cell(row, 1).trim(), cell(row, 2).trim(), cell(row, 3));
+                tests.computeIfAbsent(test, key -> new ArrayList<>()).add(step);
+            }
+        }
+        return tests;
+    }
+
+    /** Replaces each ${NAME} with the environment variable NAME. */
+    public static String expand(String text) {
+        Matcher matcher = VARIABLE.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (matcher.find()) {
+            String value = System.getenv(matcher.group(1));
+            if (value == null) {
+                throw new IllegalStateException("Environment variable not set: " + matcher.group(1));
+            }
+            matcher.appendReplacement(out, Matcher.quoteReplacement(value));
+        }
+        matcher.appendTail(out);
+        return out.toString();
+    }
+
+    private static String cell(List<String> row, int index) {
+        return index < row.size() ? row.get(index) : "";
+    }
+
+    private static List<Path> csvFiles(Path folder) {
+        List<Path> files = new ArrayList<>();
+        try (var stream = Files.newDirectoryStream(folder, "*.csv")) {
+            for (Path file : stream) {
+                files.add(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list " + folder, e);
+        }
+        files.sort(null);
+        return files;
+    }
+
+    private static List<List<String>> read(Path file) {
+        try {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            return parse(text.startsWith("﻿") ? text.substring(1) : text);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file, e);
+        }
+    }
+
+    private static List<List<String>> parse(String text) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (quoted && c == '"' && i + 1 < text.length() && text.charAt(i + 1) == '"') {
+                cell.append(c);
+                i++;
+            } else if (c == '"' && (quoted || cell.length() == 0)) {
+                quoted = !quoted;
+            } else if (!quoted && (c == ',' || c == '\n')) {
+                row.add(cell.toString());
+                cell.setLength(0);
+                if (c == '\n') {
+                    rows.add(row);
+                    row = new ArrayList<>();
+                }
+            } else if (quoted || c != '\r') {
+                cell.append(c);
+            }
+        }
+        row.add(cell.toString());
+        rows.add(row);
+        return rows;
+    }
+}

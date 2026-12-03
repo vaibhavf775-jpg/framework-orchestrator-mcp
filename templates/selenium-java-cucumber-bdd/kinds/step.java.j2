@@ -1,0 +1,16 @@
+package {{ base_package }}.steps;
+
+import {{ base_package }}.context.TestContext;
+
+/** {{ spec_summary }} */
+public class {{ name }} {
+
+    private final TestContext context;
+
+    public {{ name }}(TestContext context) {
+        this.context = context;
+    }
+
+    // TODO(llm): add one method per step, annotated with io.cucumber.java.en @Given / @When / @Then
+    // TODO(llm): create page objects with context.getDriver(); assert only in @Then methods (TestNG Assert)
+}

@@ -1,0 +1,42 @@
+import { until, type By, type WebDriver, type WebElement } from 'selenium-webdriver';
+import { settings } from '../utils/settings';
+
+/** Parent of every page object. Wraps element access in explicit waits. */
+export abstract class BasePage {
+  protected readonly driver: WebDriver;
+
+  constructor(driver: WebDriver) {
+    this.driver = driver;
+  }
+
+  /** Current document title. */
+  async title(): Promise<string> {
+    return this.driver.getTitle();
+  }
+
+  protected async waitForVisible(locator: By): Promise<WebElement> {
+    const element = await this.driver.wait(until.elementLocated(locator), settings.timeoutMs);
+    return this.driver.wait(until.elementIsVisible(element), settings.timeoutMs);
+  }
+
+  protected async click(locator: By): Promise<void> {
+    const element = await this.waitForVisible(locator);
+    await this.driver.wait(until.elementIsEnabled(element), settings.timeoutMs);
+    await element.click();
+  }
+
+  protected async type(locator: By, text: string): Promise<void> {
+    const element = await this.waitForVisible(locator);
+    await element.clear();
+    await element.sendKeys(text);
+  }
+
+  protected async textOf(locator: By): Promise<string> {
+    return (await this.waitForVisible(locator)).getText();
+  }
+
+  protected async isVisible(locator: By): Promise<boolean> {
+    const [element] = await this.driver.findElements(locator);
+    return element !== undefined && element.isDisplayed();
+  }
+}

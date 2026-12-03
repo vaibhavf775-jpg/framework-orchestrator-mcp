@@ -5,8 +5,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from framework_orchestrator.core.detector import project_test_tool
 from framework_orchestrator.core.errors import ToolError
 from framework_orchestrator.core.java_edit import JavaLocatorEditor
+from framework_orchestrator.core.java_pw_edit import JavaPlaywrightEditor
 from framework_orchestrator.core.locator_rules import LocatorEditor, PageOutline, check_request
 from framework_orchestrator.core.models import (
     AddLocatorsResult,
@@ -16,12 +18,30 @@ from framework_orchestrator.core.models import (
     RenamedLocator,
     SkippedLocator,
 )
+from framework_orchestrator.core.naming import snake_case
 from framework_orchestrator.core.parsers.common import SourceParseError
 from framework_orchestrator.core.parsers.sources import for_path
+from framework_orchestrator.core.python_edit import PythonPlaywrightEditor, PythonSeleniumEditor
+from framework_orchestrator.core.ts_by_edit import TsByLocatorEditor
 from framework_orchestrator.core.ts_edit import TsLocatorEditor
 from framework_orchestrator.core.writer import resolve_inside_root, write_file
 
-EDITORS: dict[str, LocatorEditor] = {"java": JavaLocatorEditor(), "typescript": TsLocatorEditor()}
+# Default editor per language, used when the build file does not name the test tool.
+EDITORS: dict[str, LocatorEditor] = {
+    "java": JavaLocatorEditor(),
+    "typescript": TsLocatorEditor(),
+    "python": PythonSeleniumEditor(),
+}
+_TOOL_EDITORS: dict[tuple[str, str], LocatorEditor] = {
+    ("java", "playwright"): JavaPlaywrightEditor(),
+    ("typescript", "selenium"): TsByLocatorEditor(),
+    ("python", "playwright"): PythonPlaywrightEditor(),
+}
+
+
+def editor_for(language: str, test_tool: str) -> LocatorEditor | None:
+    """The editor for a language's pages under `test_tool`, or None if unsupported."""
+    return _TOOL_EDITORS.get((language, test_tool)) or EDITORS.get(language)
 
 
 @dataclass
@@ -32,10 +52,10 @@ class LocatorPlan:
     errors: list[ErrorDetail] = field(default_factory=list)
 
 
-def _clean(req: LocatorRequest) -> LocatorRequest:
+def _clean(req: LocatorRequest, snake: bool) -> LocatorRequest:
     accessible = req.accessible_name.strip() if req.accessible_name is not None else None
     return LocatorRequest(
-        name=req.name.strip(),
+        name=snake_case(req.name.strip()) if snake else req.name.strip(),
         strategy=req.strategy.strip().lower(),
         value=req.value.strip(),
         accessible_name=accessible,
@@ -57,8 +77,11 @@ def plan_additions(
     plan = LocatorPlan()
     values = dict(outline.existing)
     taken, batch_names = set(outline.member_names), set()
-    for req in map(_clean, requests):
-        if error := check_request(req, file, editor.strategies, editor.reserved):
+    for raw in requests:
+        req = _clean(raw, editor.snake_names)
+        if error := check_request(
+            req, file, editor.strategies, editor.reserved, editor.snake_names
+        ):
             plan.errors.append(error)
             continue
         key = editor.key(req)
@@ -82,11 +105,11 @@ def plan_additions(
     return plan
 
 
-def _editor(target: Path, rel: str) -> LocatorEditor:
+def _editor(target: Path, rel: str, root: Path) -> LocatorEditor:
     if not target.is_file():
         raise ToolError("FILE_NOT_FOUND", f"Page class not found: {rel}", rel)
     lang = for_path(target)
-    editor = EDITORS.get(lang.language) if lang else None
+    editor = editor_for(lang.language, project_test_tool(root)) if lang else None
     if editor is None:
         supported = ", ".join(sorted(EDITORS))
         raise ToolError("UNSUPPORTED_FILE", f"Page classes must be {supported}: {rel}", rel)
@@ -116,7 +139,7 @@ def _status(plan: LocatorPlan) -> Literal["ok", "partial", "error"]:
 def add_locators(
     page_class_path: str, locators: list[LocatorRequest], root: str | Path, dry_run: bool = False
 ) -> AddLocatorsResult | ErrorResult:
-    """Insert only new, unique, valid locators into a page class (Java or TS) inside `root`."""
+    """Insert only new, unique, valid locators into a page class inside `root`."""
     root_path = Path(root).expanduser().resolve()
     if not root_path.is_dir():
         message = f"Root is not an existing directory: {root_path}"
@@ -124,7 +147,7 @@ def add_locators(
     try:
         target = resolve_inside_root(root_path, page_class_path)
         rel = target.relative_to(root_path).as_posix()
-        editor = _editor(target, rel)
+        editor = _editor(target, rel, root_path)
         source, outline = _read_outline(target, rel, editor)
         plan = plan_additions(outline, locators, rel, editor)
         if plan.added:

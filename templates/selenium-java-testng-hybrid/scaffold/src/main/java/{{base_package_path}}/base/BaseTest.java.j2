@@ -1,0 +1,37 @@
+package {{ base_package }}.base;
+
+import {{ base_package }}.driver.DriverFactory;
+import {{ base_package }}.utils.ConfigReader;
+import {{ base_package }}.utils.Screenshots;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.WebDriver;
+import org.testng.ITestResult;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+
+/** Parent of every test class. Owns the per-method driver and the failure screenshot. */
+public abstract class BaseTest {
+
+    /** Returns the current thread's driver. */
+    protected WebDriver driver() {
+        return DriverFactory.getDriver();
+    }
+
+    @BeforeMethod(alwaysRun = true)
+    public void setUp() {
+        DriverFactory.initDriver().get(ConfigReader.get("base.url"));
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void tearDown(ITestResult result) {
+        try {
+            if (result.getStatus() == ITestResult.FAILURE) {
+                byte[] png = ((TakesScreenshot) driver()).getScreenshotAs(OutputType.BYTES);
+                Screenshots.save(result.getName(), png);
+            }
+        } finally {
+            DriverFactory.quitDriver();
+        }
+    }
+}

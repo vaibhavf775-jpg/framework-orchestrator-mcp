@@ -1,0 +1,53 @@
+package {{ base_package }}.base;
+
+import {{ base_package }}.utils.ConfigReader;
+import java.time.Duration;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+/** Parent of every page object. Wraps element access in explicit waits. */
+public abstract class BasePage {
+
+    protected final WebDriver driver;
+    protected final WebDriverWait wait;
+
+    protected BasePage(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, Duration.ofSeconds(ConfigReader.getInt("explicit.wait.seconds")));
+    }
+
+    /** Waits until the element is visible and returns it. */
+    protected WebElement waitForVisible(By locator) {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(locator));
+    }
+
+    /** Waits until the element is clickable, then clicks it. */
+    protected void click(By locator) {
+        wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
+    }
+
+    /** Clears the element and types {@code text} into it. */
+    protected void type(By locator, String text) {
+        WebElement element = waitForVisible(locator);
+        element.clear();
+        element.sendKeys(text);
+    }
+
+    /** Returns the visible text of the element. */
+    protected String getText(By locator) {
+        return waitForVisible(locator).getText();
+    }
+
+    /** Returns true if the element is present and visible right now, without waiting. */
+    protected boolean isDisplayed(By locator) {
+        return !driver.findElements(locator).isEmpty() && driver.findElement(locator).isDisplayed();
+    }
+
+    /** Returns the current page title. */
+    public String getTitle() {
+        return driver.getTitle();
+    }
+}

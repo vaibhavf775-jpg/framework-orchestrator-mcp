@@ -1,0 +1,16 @@
+import { test } from '../fixtures';
+import { registerCustomKeywords } from '../keywords/custom';
+import { KeywordEngine } from '../keywords/engine';
+import { loadKeywordTests } from '../keywords/keywordFile';
+
+/** Runs every test in testdata/keywords/*.csv. */
+test.describe('Keyword tests', () => {
+  for (const { name, steps } of loadKeywordTests()) {
+    test(name, async ({ page }) => {
+      await page.goto('');
+      const engine = new KeywordEngine(page);
+      registerCustomKeywords(engine, page);
+      await engine.run(steps);
+    });
+  }
+});

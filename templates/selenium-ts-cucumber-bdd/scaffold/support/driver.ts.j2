@@ -1,0 +1,29 @@
+import { Builder, type WebDriver } from 'selenium-webdriver';
+import * as chrome from 'selenium-webdriver/chrome';
+import * as edge from 'selenium-webdriver/edge';
+import * as firefox from 'selenium-webdriver/firefox';
+import { settings } from '../config/settings';
+
+/** Starts the configured browser. Drivers are resolved by Selenium Manager. */
+export async function createDriver(): Promise<WebDriver> {
+  const builder = new Builder();
+  switch (settings.browser) {
+    case 'chrome': {
+      const options = new chrome.Options();
+      if (settings.headless) options.addArguments('--headless=new');
+      return builder.forBrowser('chrome').setChromeOptions(options).build();
+    }
+    case 'edge': {
+      const options = new edge.Options();
+      if (settings.headless) options.addArguments('--headless=new');
+      return builder.forBrowser('MicrosoftEdge').setEdgeOptions(options).build();
+    }
+    case 'firefox': {
+      const options = new firefox.Options();
+      if (settings.headless) options.addArguments('-headless');
+      return builder.forBrowser('firefox').setFirefoxOptions(options).build();
+    }
+    default:
+      throw new Error(`Unsupported browser: ${settings.browser}`);
+  }
+}

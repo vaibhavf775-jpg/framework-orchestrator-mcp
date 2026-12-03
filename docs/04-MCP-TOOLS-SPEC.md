@@ -28,8 +28,8 @@ Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":
   "language": "java|typescript|python|unknown",
   "build_tool": "maven|gradle|npm|uv|pip|none",
   "test_tool": "selenium|playwright|restassured|cucumber|none",
-  "runner": "testng|junit5|pytest|playwright-test|none",
-  "pattern": "pom|bdd|screenplay|none",
+  "runner": "testng|junit5|pytest|playwright-test|cucumber|mocha|none",
+  "pattern": "pom|hybrid|bdd|screenplay|none",
   "base_package": "com.acme.qa|null",
   "matched_pack": "selenium-java-testng-pom|null",
   "existing_classes": [{"name":"LoginPage","kind":"page","path":"...","extends":"BasePage","package":"com.acme.qa.pages"}],
@@ -37,11 +37,14 @@ Errors: `{"status":"error","errors":[{"file":str|null,"line":int|null,"message":
   "is_empty": false
 }
 ```
+- `test_tool` is the browser tool when there is one: a Cucumber + Selenium project reports `selenium` with `pattern: bdd`.
+- `pattern` is `hybrid` when the matched pack is a hybrid pack. Python dependencies come from `pyproject.toml` and
+  `requirements*.txt`; packs name them `pypi:<name>`. A malformed `pyproject.toml` is `INVALID_BUILD_FILE`.
 - `kind` is one of `page|test|step|util|api_client|base|other`, guessed from the class-name suffix and direct superclass.
 - `base_package` is the common package of existing classes minus a trailing layer (`pages`, `tests`, ...), falling back to the pom `groupId`.
 - `existing_classes` comes from parsing source files: Java (`*.java`, javalang) and TypeScript (`*.ts` except `*.d.ts`,
-  tree-sitter). Only the build file's language is scanned; when it is `unknown`, every supported language is, and
-  `language` is inferred from the classes found. TypeScript classes have `package: null`.
+  tree-sitter) and Python (`*.py`, ast). Only the build file's language is scanned; when it is `unknown`, every supported language is, and
+  `language` is inferred from the classes found. TypeScript and Python classes have `package: null`.
 - Unparseable source files are skipped (logged to stderr), not reported as errors.
 - Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE` (malformed pom.xml / package.json; `file` names it).
 
@@ -118,7 +121,7 @@ Error codes: `ROOT_NOT_FOUND`, `UNKNOWN_PACK`, `MISSING_VARIABLE`, `UNKNOWN_VARI
   and tell the host to extend the class (keeping existing signatures) and get confirmation before `overwrite=true`.
 - `related_classes`: the skeleton's superclass (its public **and protected** methods) plus, for `page`/`test`/`step`
   kinds, existing page classes (public methods), at most 25. Signatures are in the class's language:
-  Java `void click(By locator)`, TypeScript `click(locator: Locator): Promise<void>` (static and `#private` excluded).
+  Java `void click(By locator)`, TypeScript `click(locator: Locator): Promise<void>` (static and `#private` excluded), Python `sign_in(user: str) -> None` (`_protected` only from the superclass).
 - The class doc comment is the first line of `spec` (sanitised so it cannot break the comment).
 - Error codes: `ROOT_NOT_FOUND`, `INVALID_BUILD_FILE`, `NO_MATCHED_PACK` (no pack matches the project: scaffold
   first), `UNKNOWN_PACK`, `UNKNOWN_KIND`, `INVALID_NAME`, `MISSING_VARIABLE`, `INVALID_VARIABLE`, `OUTSIDE_ROOT`,
@@ -142,10 +145,21 @@ with code `EXISTS`, `OUTSIDE_ROOT` (absolute path, `..`, or a symlink resolving 
 **Purpose:** Insert only new, unique locators into a page class (Locator Agent).
 | Arg | Type | Notes |
 |---|---|---|
-| page_class_path | str | relative to root; a Java (`.java`) or TypeScript (`.ts`) page class |
-| locators | list[{name, strategy, value, accessible_name?}] | strategy: `id|css|xpath|name|testid` (`testid` = `data-testid` value); TypeScript also `role|label|placeholder|text`. `accessible_name` = the `name` option of a `role` locator |
+| page_class_path | str | relative to root; a Java (`.java`), TypeScript (`.ts`) or Python (`.py`) page class |
+| locators | list[{name, strategy, value, accessible_name?}] | strategy: `id|css|xpath|name|testid` (`testid` = `data-testid` value); Playwright pages also `role|label|placeholder|text`. `accessible_name` = the `name` option of a `role` locator |
 | root | str | default "." |
 | dry_run | bool | default false |
+
+**Editor:** picked from the file's language and the test tool in the build file at `root`:
+
+| | Selenium | Playwright |
+|---|---|---|
+| Java | `java_edit.py`: `By` / `@FindBy` fields (default) | `java_pw_edit.py`: `private final Locator x = page...` |
+| TypeScript | `ts_by_edit.py`: `readonly x = By...` | `ts_edit.py`: `Locator` members (default) |
+| Python | `python_edit.py`: `x = (By.ID, "...")` (default) | `python_edit.py`: `self.x = page...` in `__init__` |
+
+Python names are converted to snake_case. The steps below describe Java Selenium and TypeScript Playwright in detail;
+the other editors follow the same dedupe rules.
 
 **Logic** (AST for detection: javalang for Java, tree-sitter for TypeScript; line-based insertion so untouched lines
 keep their formatting). `core/locators.py` is language-independent; `java_edit.py` / `ts_edit.py` parse and insert.
@@ -189,8 +203,8 @@ keep their formatting). `core/locators.py` is language-independent; `java_edit.p
 ```
 - `status`: `partial` when some entries were rejected, `error` when every entry was rejected (nothing written).
 - Tool failures (`{"status":"error","errors":[...]}` only): `ROOT_NOT_FOUND`, `OUTSIDE_ROOT`, `FILE_NOT_FOUND`,
-  `UNSUPPORTED_FILE` (not `.java` / `.ts`), `PARSE_ERROR` (including any TypeScript syntax error), `ENCODING_ERROR`,
-  `CLASS_NOT_FOUND`, `UNSUPPORTED_LAYOUT` (class or constructor body like `class X {}` on one line), `WRITE_FAILED`.
+  `UNSUPPORTED_FILE` (not `.java` / `.ts` / `.py`), `PARSE_ERROR` (including any TypeScript syntax error), `ENCODING_ERROR`,
+  `CLASS_NOT_FOUND`, `UNSUPPORTED_LAYOUT` (class or constructor body on one line; a Playwright Java page with its own `page` field; a Playwright Python page whose `__init__` does not call `super().__init__`), `WRITE_FAILED`.
 
 ### 8. `validate`
 **Purpose:** Run the project's build (or linter) and return structured errors. Writes nothing.

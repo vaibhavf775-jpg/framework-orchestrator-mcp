@@ -1,0 +1,19 @@
+package {{ base_package }}.pages;
+
+import {{ base_package }}.base.BasePage;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+
+/** {{ spec_summary }} */
+public class {{ name }} extends BasePage {
+
+    // ---- Locators ----
+    // TODO(llm): add locators as `private final By <camelName> = By.<strategy>("<value>");`
+
+    public {{ name }}(WebDriver driver) {
+        super(driver);
+    }
+
+    // ---- Actions ----
+    // TODO(llm): add one public method per user action; return next Page object for navigation
+}

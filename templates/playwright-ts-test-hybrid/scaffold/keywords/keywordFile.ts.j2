@@ -1,0 +1,76 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export interface KeywordStep {
+  source: string;
+  keyword: string;
+  target: string;
+  value: string;
+}
+
+export interface KeywordTest {
+  name: string;
+  steps: KeywordStep[];
+}
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c === '"' && text[i + 1] === '"') {
+      cell += c;
+      i++;
+    } else if (c === '"' && (quoted || cell === '')) {
+      quoted = !quoted;
+    } else if (!quoted && (c === ',' || c === '\n')) {
+      row.push(cell);
+      cell = '';
+      if (c === '\n') {
+        rows.push(row);
+        row = [];
+      }
+    } else if (quoted || c !== '\r') {
+      cell += c;
+    }
+  }
+  rows.push([...row, cell]);
+  return rows;
+}
+
+/** Tests in testdata/keywords/*.csv (test,keyword,target,value). A blank test continues the one above. */
+export function loadKeywordTests(folder = join(process.cwd(), 'testdata', 'keywords')): KeywordTest[] {
+  const tests = new Map<string, KeywordTest>();
+  for (const file of readdirSync(folder).filter((f) => f.endsWith('.csv')).sort()) {
+    const text = readFileSync(join(folder, file), 'utf-8').replace(/^﻿/, '');
+    let name = '';
+    parseCsv(text).forEach((row, index) => {
+      if (index === 0 || row.join('').trim() === '') return;
+      const [test = '', keyword = '', target = '', value = ''] = row;
+      const source = `${file} row ${index + 1}`;
+      if (test.trim()) name = `${file}: ${test.trim()}`;
+      if (!name) throw new Error(`${source}: the first step needs a test name`);
+      const entry = tests.get(name) ?? { name, steps: [] };
+      entry.steps.push({ source, keyword: keyword.trim(), target: target.trim(), value });
+      tests.set(name, entry);
+    });
+  }
+  return [...tests.values()];
+}
+
+/** Replaces each ${NAME} with the environment variable NAME. */
+export function expand(text: string): string {
+  return text.replace(/\$\{([A-Za-z_]\w*)\}/g, (_match, name: string) => {
+    const value = process.env[name];
+    if (value === undefined) throw new Error(`Environment variable not set: ${name}`);
+    return value;
+  });
+}
+
+export function splitTarget(target: string): [strategy: string, value: string] {
+  const at = target.indexOf('=');
+  if (at < 0) throw new Error(`Target must be strategy=value: ${target}`);
+  return [target.slice(0, at), target.slice(at + 1)];
+}

@@ -1,0 +1,29 @@
+name: selenium-java-testng-hybrid
+display_name: Selenium + Java + TestNG (POM hybrid, data-driven and keyword-driven)
+language: java
+test_tool: selenium
+runner: testng
+pattern: hybrid
+build_tool: maven
+detect:
+  files: ["pom.xml", "src/test/resources/environments/qa.properties"]
+  dependencies: ["org.seleniumhq.selenium:selenium-java", "org.testng:testng"]
+variables:
+  - {name: base_package, default: "com.company.automation", required: true, pattern: '[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*'}
+  - {name: artifact_id, default: "qa-automation", pattern: '[A-Za-z0-9][A-Za-z0-9_.-]*'}
+  - {name: base_url, default: "http://localhost:3000", pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?'}
+  - {name: java_version, default: "21", pattern: '[0-9]{2}'}
+  - {name: selenium_version, default: "4.54.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: testng_version, default: "7.12.0", pattern: '[0-9]+(\.[0-9]+)+'}
+  - {name: jackson_version, default: "2.23.0", pattern: '[0-9]+(\.[0-9]+)+'}
+kinds:
+  page: {template: kinds/page.java.j2, path: "src/main/java/{{base_package_path}}/pages/{{name}}.java"}
+  test: {template: kinds/test.java.j2, path: "src/test/java/{{base_package_path}}/tests/{{name}}.java"}
+  util: {template: kinds/util.java.j2, path: "src/main/java/{{base_package_path}}/utils/{{name}}.java"}
+  api_client: {template: kinds/api_client.java.j2, path: "src/main/java/{{base_package_path}}/api/{{name}}.java"}
+naming:
+  page_suffix: Page
+  test_suffix: Test
+  locator_field: camelCase
+  locator_style: by_field
+locator_priority: [id, testid, name, css, xpath]

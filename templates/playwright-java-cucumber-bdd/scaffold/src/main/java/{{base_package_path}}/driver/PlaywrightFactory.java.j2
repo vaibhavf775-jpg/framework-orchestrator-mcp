@@ -1,0 +1,63 @@
+package {{ base_package }}.driver;
+
+import {{ base_package }}.utils.ConfigReader;
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+
+/** Creates and holds one Playwright instance and page per thread. */
+public final class PlaywrightFactory {
+
+    private static final ThreadLocal<Playwright> PLAYWRIGHT = new ThreadLocal<>();
+    private static final ThreadLocal<Page> PAGE = new ThreadLocal<>();
+
+    private PlaywrightFactory() {
+    }
+
+    /** Launches the configured browser and binds a new page to the current thread. */
+    public static Page initPage() {
+        Playwright playwright = Playwright.create();
+        PLAYWRIGHT.set(playwright);
+        BrowserType.LaunchOptions options =
+                new BrowserType.LaunchOptions().setHeadless(ConfigReader.getBoolean("headless"));
+        Browser browser = browserType(playwright).launch(options);
+        Page page = browser.newContext().newPage();
+        page.setDefaultTimeout(ConfigReader.getInt("explicit.wait.seconds") * 1000.0);
+        PAGE.set(page);
+        return page;
+    }
+
+    /** Returns the current thread's page. */
+    public static Page getPage() {
+        Page page = PAGE.get();
+        if (page == null) {
+            throw new IllegalStateException("Page not initialised; call initPage() first");
+        }
+        return page;
+    }
+
+    /** Closes the current thread's browser, if any. */
+    public static void close() {
+        Playwright playwright = PLAYWRIGHT.get();
+        PAGE.remove();
+        PLAYWRIGHT.remove();
+        if (playwright != null) {
+            playwright.close();
+        }
+    }
+
+    private static BrowserType browserType(Playwright playwright) {
+        String browser = ConfigReader.get("browser").trim().toLowerCase();
+        switch (browser) {
+            case "chromium":
+                return playwright.chromium();
+            case "firefox":
+                return playwright.firefox();
+            case "webkit":
+                return playwright.webkit();
+            default:
+                throw new IllegalArgumentException("Unsupported browser: " + browser);
+        }
+    }
+}

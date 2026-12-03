@@ -1,0 +1,50 @@
+import { After, Before, setDefaultTimeout, setWorldConstructor, Status, World } from '@cucumber/cucumber';
+import { chromium, firefox, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
+import { settings } from '../config/settings';
+
+setDefaultTimeout(60_000);
+
+const browsers: Record<string, BrowserType> = { chromium, firefox, webkit };
+
+/** Per-scenario state; steps reach it through `this`. */
+export class AppWorld extends World {
+  private browser?: Browser;
+  private current?: Page;
+
+  get page(): Page {
+    if (!this.current) throw new Error('Page is not started');
+    return this.current;
+  }
+
+  async start(): Promise<void> {
+    const type = browsers[settings.browser];
+    if (!type) throw new Error(`Unsupported browser: ${settings.browser}`);
+    this.browser = await type.launch({ headless: settings.headless });
+    const context = await this.browser.newContext({ baseURL: settings.baseUrl });
+    context.setDefaultTimeout(settings.timeoutMs);
+    this.current = await context.newPage();
+    await this.current.goto(settings.baseUrl);
+  }
+
+  async stop(): Promise<void> {
+    await this.browser?.close();
+  }
+
+  async attachScreenshot(): Promise<void> {
+    if (this.current) this.attach(await this.current.screenshot(), 'image/png');
+  }
+}
+
+setWorldConstructor(AppWorld);
+
+Before(async function (this: AppWorld) {
+  await this.start();
+});
+
+After(async function (this: AppWorld, scenario) {
+  try {
+    if (scenario.result?.status === Status.FAILED) await this.attachScreenshot();
+  } finally {
+    await this.stop();
+  }
+});

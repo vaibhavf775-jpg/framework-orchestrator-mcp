@@ -1,0 +1,14 @@
+"""Settings for the chosen environment (TEST_ENV=qa|uat). Keep secrets in environment variables."""
+
+import json
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+_NAME = os.environ.get("TEST_ENV", "qa")
+_ENVIRONMENT = json.loads((ROOT / "environments" / f"{_NAME}.json").read_text(encoding="utf-8"))
+
+BASE_URL: str = os.environ.get("BASE_URL", _ENVIRONMENT["base_url"])
+BROWSER = os.environ.get("BROWSER", "chrome")
+HEADLESS = os.environ.get("HEADLESS", "true").lower() != "false"
+TIMEOUT_SECONDS = float(os.environ.get("TIMEOUT_SECONDS", "10"))

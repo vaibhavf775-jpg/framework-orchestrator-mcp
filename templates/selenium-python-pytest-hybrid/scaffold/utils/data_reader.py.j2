@@ -1,0 +1,12 @@
+"""Reads test data rows from testdata/*.json."""
+
+import json
+from typing import Any
+
+from utils.settings import ROOT
+
+
+def read_rows(file: str) -> list[dict[str, Any]]:
+    """Rows of `testdata/<file>`, for `pytest.mark.parametrize("row", read_rows(...))`."""
+    rows: list[dict[str, Any]] = json.loads((ROOT / "testdata" / file).read_text(encoding="utf-8"))
+    return rows

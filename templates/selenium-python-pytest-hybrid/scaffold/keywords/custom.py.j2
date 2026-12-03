@@ -1,0 +1,10 @@
+"""Project keywords that call page objects."""
+
+from selenium.webdriver.remote.webdriver import WebDriver
+
+from keywords.engine import KeywordEngine
+
+
+def register_custom_keywords(engine: KeywordEngine, driver: WebDriver) -> None:
+    """Add the project's keywords to `engine`."""
+    # TODO(llm): e.g. engine.register("signIn", lambda _, value: LoginPage(driver).sign_in(value))
