@@ -13,6 +13,8 @@ Commit after each phase.
 | 5 | `add_locators` (Locator Agent) with AST dedupe |
 | 6 | Second pack (Playwright TS or Cucumber BDD), proving no core changes are needed |
 | 7 | `start_recording` / `stop_recording` (browser recorder) feeding `generate_class` and `add_locators` |
+| 8 | BDD and POM hybrid packs |
+| 9 | `design_tests`: recordings to test cases, feature files and, when asked, test scripts |
 
 ---
 
@@ -375,6 +377,38 @@ Concise.
 ```
 
 **Done when:** `FO_RUN_STACKS=1 uv run pytest tests/integration/test_stacks_real.py` passes.
+
+---
+
+## Phase 9: Tests from recordings (`design_tests`)
+
+```markdown
+## Role
+You are a senior test automation engineer and Python engineer.
+
+## Instructions
+1. Keep finished recordings in SessionStore and add core/recorder/test_design.py.
+2. Register `design_tests` and add the prompts record-tests, design-test-cases and design-test-scripts.
+3. Test both stages against every pack.
+
+## Context
+- The server returns flow, data and targets; the host LLM writes the content.
+
+## Example
+Recording a sign-in in a BDD project gives test cases and a Login feature, then LoginSteps when the user asks.
+
+## Parameters
+- MUST: generate scripts only when the user asks
+- MUST NOT: invent expected results or save secrets
+
+## Output
+- Tool, prompts, docs/04 entry, tests passing
+
+## Tone
+Concise.
+```
+
+**Done when:** both stages return the right targets for every pack and the checks pass.
 
 ---
 

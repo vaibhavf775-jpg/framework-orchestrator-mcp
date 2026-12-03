@@ -315,6 +315,35 @@ keep their formatting). `core/locators.py` is language-independent; `java_edit.p
   `write_file` for new pages, `add_locators` for existing ones, action methods from the steps (recorded values become
   parameters), then the bounded `validate` loop.
 
+### 11. `design_tests`
+**Purpose:** Give the host what it needs to write test cases, then test code, from a finished recording (Phase 9).
+Writes nothing.
+| Arg | Type | Notes |
+|---|---|---|
+| session_id | str | a recording ended by `stop_recording`; the last 10 are kept until the server exits |
+| flow_name | str | PascalCase; a trailing `Test`, `Tests`, `Steps` or `Feature` is ignored |
+| stage | str | `cases` (default) or `scripts`; `scripts` only when the user asks |
+| root | str | default "." |
+
+| Stage | BDD pack | Hybrid pack | POM pack |
+|---|---|---|---|
+| `cases` | `docs/test-cases/<flow>.md` + kind `feature` | `docs/test-cases/<flow>.md` + `docs/features/<flow>.feature` (`feature_doc`, not run) | `docs/test-cases/<flow>.md` |
+| `scripts` | kind `step` | kind `test` | kind `test` |
+
+**Returns**
+```json
+{"status":"ok","session_id":"3f9c2a1b7d4e","stage":"cases","pack":"selenium-java-cucumber-bdd","pattern":"bdd",
+ "flow":[{"order":1,"page_class":"LoginPage","action":"fill","element":"usernameInput","key":null,"data":"username"}],
+ "test_data":[{"name":"username","recorded_value":"alice","secret":false}],
+ "missing_pages":["LoginPage"],
+ "targets":[{"kind":"test_cases","name":"Login","path":"docs/test-cases/login.md","exists":false},
+            {"kind":"feature","name":"Login","path":"src/test/resources/features/login.feature","exists":false}],
+ "instructions":"## Role\n...","next_tool":"write_file"}
+```
+- Tool failures: `UNKNOWN_SESSION`, `RECORDING_OPEN`, `EMPTY_RECORDING`, `INVALID_NAME`, `ROOT_NOT_FOUND`,
+  `INVALID_BUILD_FILE`, `NO_MATCHED_PACK`, `UNSUPPORTED_LANGUAGE`, `PROMPT_ERROR`, or a `generate_class` error.
+- Recordings contain no checks: the host asks the user for expected results and never invents them.
+
 ---
 
 ## Prompts (slash commands)
@@ -329,6 +358,7 @@ Files in `prompts/_internal/` are tool `instructions`, not slash commands.
 | `add-locators` | page_class_path, html_snippet | Locator Agent flow |
 | `jira-to-tests` | jira_text | Turn ticket text into test plus page classes |
 | `record-page` | url | Record actions in a browser, then create or extend page classes with locators and methods |
+| `record-tests` | url, flow_name | record a flow, then create page classes, test cases, a feature file (BDD and hybrid) and, when asked, test scripts |
 
 ## Resources
 | URI | Content |

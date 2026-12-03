@@ -13,7 +13,7 @@ framework-orchestrator/
 │   ├── __init__.py
 │   ├── server.py                    # MCPServer (mcp 2.x): registers tools/prompts/resources ONLY
 │   ├── server_prompts.py            # Registers prompts/*.md as MCP prompts
-│   ├── server_recorder.py           # Registers start_recording / stop_recording (Phase 7)
+│   ├── server_recorder.py           # Registers start_recording / stop_recording / design_tests
 │   ├── config.py                    # Paths to templates/, prompts/, conventions/
 │   ├── logging_setup.py             # stderr-only logging
 │   └── core/
@@ -50,7 +50,8 @@ framework-orchestrator/
 │       │   ├── inject.js            #   Page script: trusted actions + live-checked locator candidates
 │       │   ├── elements.py          #   Locator names, element types, ranking by pack locator_priority
 │       │   ├── pages.py             #   Events -> pages, deduplicated elements, ordered steps
-│       │   └── service.py           #   start_recording / stop_recording
+│       │   ├── service.py           #   start_recording / stop_recording
+│       │   └── test_design.py       #   design_tests: flow, test data and target files
 │       └── parsers/
 │           ├── common.py            # SourceParseError + class-kind guessing shared by languages
 │           ├── sources.py           # Language registry: parser per language / file suffix
@@ -95,11 +96,14 @@ framework-orchestrator/
 │   ├── add-locators.md
 │   ├── jira-to-tests.md
 │   ├── record-page.md
+│   ├── record-tests.md
 │   └── _internal/                   # RICE-PoT `instructions` returned by tools (not slash commands)
 │       ├── present-manifest.md      #   plan_framework
 │       ├── complete-class.md        #   generate_class, new class
 │       ├── extend-class.md          #   generate_class, class already exists
-│       └── apply-recording.md       #   stop_recording
+│       ├── apply-recording.md       #   stop_recording
+│       ├── design-test-cases.md     #   design_tests, stage cases
+│       └── design-test-scripts.md   #   design_tests, stage scripts
 │
 ├── conventions/                     # MCP resources: conventions://{pack}
 │   ├── selenium-java-testng-pom.md

@@ -54,6 +54,7 @@ The assistant uses FrameworkOrchestrator to produce a consistent, compilable fra
 7. **Locators.** `add_locators(page_class, elements)` inserts only new, unique locators.
    Alternatively, `start_recording(url)` / `stop_recording(session_id)` record the user's actions in a real browser
    and return pages, ranked locators and steps that feed steps 6 and 7.
+   `design_tests` then turns the recording into test cases and, when the user asks, test scripts.
 8. **Validate.** `validate(root)` returns structured errors. The host fixes them and repeats until clean.
 
 ## The "instructions" pattern (how the server steers without an LLM)
